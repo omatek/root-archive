@@ -1,4 +1,4 @@
-import { TRACKS, TYPES, CONFIG, FILE_POLICIES } from './config.mjs';
+import { TRACKS, CATALOG_TYPES, CONFIG, FILE_POLICIES } from './config.mjs';
 
 export const CONTROL_CHARS = /[\x00-\x1f\x7f-\x9f]/u;
 const unsafeMetadata = /[<>\u202a-\u202e\u2066-\u2069]/u;
@@ -16,7 +16,7 @@ export function httpsUrl(value) {
 }
 
 // Catalogs are published data only. Never read submission branches or receipts.
-export function parseCatalog(courses, resources, { allowEmptySemester = false, downloadOrigin = null } = {}) {
+export function parseCatalog(courses, resources, { allowEmptySemester = false, downloadOrigin = null, guideOrigin = null } = {}) {
   const requireValid = (ok) => { if (!ok) throw new Error('The published catalog could not be read.'); };
   const clean = (v, min, max) => typeof v === 'string' && v === v.trim()
     && v.length >= min && v.length <= max && !CONTROL_CHARS.test(v);
@@ -33,7 +33,7 @@ export function parseCatalog(courses, resources, { allowEmptySemester = false, d
   const seen = new Set();
   for (const resource of resources) {
     requireValid(object(resource) && clean(resource.id, 1, 80) && !seen.has(resource.id)
-      && byId.has(resource.course_id) && TYPES.includes(resource.type)
+      && byId.has(resource.course_id) && CATALOG_TYPES.includes(resource.type)
       && clean(resource.title, 3, 120) && (clean(resource.semester, 4, 20) || (allowEmptySemester && resource.semester === ''))
       && (resource.contributor == null || clean(resource.contributor, 1, 40))
       && clean(resource.asset_url, 1, 4096) && httpsUrl(resource.asset_url)
@@ -41,6 +41,17 @@ export function parseCatalog(courses, resources, { allowEmptySemester = false, d
       && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(resource.created_at)
       && Number.isFinite(Date.parse(resource.created_at))
       && new Date(resource.created_at).toISOString() === resource.created_at);
+    if (resource.type === 'Study Guide') {
+      requireValid(clean(resource.guide_url, 1, 4096) && httpsUrl(resource.guide_url)
+        && (resource.scope == null || resource.scope === '' || cleanText(resource.scope, 1, 60) !== null)
+        && (resource.version == null || resource.version === '' || (typeof resource.version === 'string' && /^v\d+(?:\.\d+)?$/.test(resource.version) && resource.version.length <= 16)));
+      const guide = new URL(resource.guide_url);
+      const slugMatch = /^\/guides\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(guide.pathname);
+      requireValid(!!slugMatch && slugMatch[1].length >= 3 && slugMatch[1].length <= 80 && !guide.search && !guide.hash
+        && (!guideOrigin || guide.origin === guideOrigin));
+    } else {
+      requireValid(resource.guide_url == null);
+    }
     if (downloadOrigin) {
       const download = new URL(resource.asset_url);
       requireValid(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(resource.id)
@@ -48,7 +59,11 @@ export function parseCatalog(courses, resources, { allowEmptySemester = false, d
         && !download.search && !download.hash);
     }
     seen.add(resource.id);
-    byId.get(resource.course_id).resources.push({ ...resource, asset_url: httpsUrl(resource.asset_url) });
+    byId.get(resource.course_id).resources.push({
+      ...resource,
+      asset_url: httpsUrl(resource.asset_url),
+      ...(resource.type === 'Study Guide' ? { guide_url: httpsUrl(resource.guide_url) } : {}),
+    });
   }
   for (const course of byId.values()) course.resources.sort((a, b) => b.created_at.localeCompare(a.created_at));
   return { courses: [...byId.values()], byId, resourceCount: resources.length };
@@ -101,7 +116,12 @@ export async function loadCatalog() {
       : readJson(new URL('../resources.json', import.meta.url))
   ]);
   return parseCatalog(courses, resources, CONFIG.privateModeration
-    ? { allowEmptySemester: true, downloadOrigin: new URL(CONFIG.resourcesEndpoint).origin } : {});
+    ? {
+        allowEmptySemester: true,
+        downloadOrigin: new URL(CONFIG.resourcesEndpoint).origin,
+        guideOrigin: CONFIG.siteOrigin ? new URL(CONFIG.siteOrigin).origin : null,
+      }
+    : {});
 }
 
 export function filterCourses(courses, query, track, hasMaterials = false) {

@@ -297,7 +297,7 @@ test('analytics shows historical and current counts, sorts resources and filters
     assert.match(await p.locator('#analytics-baseline').innerText(),/Counters initialized/);
     assert.match(await p.locator('#analytics-overview').innerText(),/Most downloaded resource · historical\nRemoved material \(4\)/);
     assert.deepEqual(await p.locator('#analytics-resources tr td:first-child').allTextContents(),['Removed material','Published fixture']);
-    assert.deepEqual(await p.locator('#analytics-courses td').allTextContents(),[`${course.id} · ${course.name}`,'6','2']);
+    assert.deepEqual(await p.locator('#analytics-courses td').allTextContents(),[`${course.id} · ${course.name}`,'6','2','0']);
     assert.equal(await p.getByRole('columnheader',{name:'Downloads',exact:true}).getAttribute('aria-sort'),'descending');
 
     await p.getByRole('button',{name:'Downloads',exact:true}).click();
@@ -311,5 +311,30 @@ test('analytics shows historical and current counts, sorts resources and filters
     await p.getByRole('button',{name:'Pending & re-review'}).click();
     await p.getByText('1 record loaded.',{exact:true}).waitFor();
     assert.equal(await p.locator('#analytics-view').isVisible(),false);
+  } finally {await s.close();}
+});
+
+test('analytics displays study guide views, em-dash for regular resources, and sorts cleanly on mobile',async()=>{
+  const guide={id:'99999999-9999-4999-8999-999999999999',title:'Midterm Study Guide',course_id:course.id,type:'Study Guide',status:'published',view_count:14,download_count:2};
+  const regular={id,title:'Summary fixture',course_id:course.id,type:'Summary',status:'published',view_count:null,download_count:5};
+  const courseStats={course_id:course.id,download_count:7,published_download_count:7,guide_view_count:14};
+  const s=await setup({mobile:true,analytics:{
+    counter_baseline_at:'2026-11-25T09:15:00.000Z',
+    overview:{total_downloads:7,total_guide_views:14,published_resources:2,published_study_guides:1,downloaded_published_resources:2,top_course:courseStats,top_resource:regular},
+    resources:[regular,guide],courses:[courseStats],
+  }});
+  const p=s.page;
+  try {
+    await p.getByRole('button',{name:'Analytics',exact:true}).click();
+    await p.getByText('Download statistics loaded.',{exact:true}).waitFor();
+    assert.match(await p.locator('#analytics-overview').innerText(),/Total study guide views\n14/);
+    assert.deepEqual(await p.locator('#analytics-resources tr td:first-child').allTextContents(),['Summary fixture','Midterm Study Guide']);
+    const cells=await p.locator('#analytics-resources tr').nth(0).locator('td').allTextContents();
+    assert.deepEqual([cells[2],cells[3],cells[4]],['Summary','—','5']);
+    await p.getByRole('button',{name:'Views',exact:true}).click();
+    assert.equal(await p.getByRole('columnheader',{name:'Views',exact:true}).getAttribute('aria-sort'),'descending');
+    assert.deepEqual(await p.locator('#analytics-resources tr td:first-child').allTextContents(),['Midterm Study Guide','Summary fixture']);
+    assert.deepEqual(await p.locator('#analytics-courses td').allTextContents(),[`${course.id} · ${course.name}`,'7','7','14']);
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
   } finally {await s.close();}
 });

@@ -14,6 +14,7 @@ export const MIGRATIONS = [
   '0001_private_moderation.sql', '0002_catalog_generation.sql',
   '0003_contributor_authorizations.sql', '0004_contributor_privacy_consent.sql',
   '0005_operator_imports.sql', '0006_resource_download_analytics.sql',
+  '0007_study_guides.sql',
 ];
 
 export async function assertProductionPolicies(settings) {
@@ -67,9 +68,10 @@ export async function prepareProduction(settings, {pages = false,
   // Never copy production secret values from staging or the legacy Worker.
   const adminRoute = {pattern:'moderation.rootamman.com', custom_domain:true, zone_id:'fc80d6a45a703d0fe4d1876f1380870f'};
   const publicRoute = {...adminRoute, pattern:'api.rootamman.com'};
+  const guidesRoute = {pattern:'archive.rootamman.com/guides/*', zone_id:'fc80d6a45a703d0fe4d1876f1380870f'};
   await mkdir(configOutput, {recursive:true});
   for (const [filename, routes] of [['moderation-unrouted.json', []], ['moderation-admin.json', [adminRoute]],
-    ['moderation-cutover.json', [adminRoute, publicRoute]]]) {
+    ['moderation-cutover.json', [adminRoute, publicRoute, guidesRoute]]]) {
     await writeFile(resolve(configOutput, filename), JSON.stringify({...backend, routes}, null, 2) + '\n');
   }
   const legacy = await jsonc(resolve(root, 'worker/wrangler.jsonc'));
@@ -85,7 +87,7 @@ export async function prepareProduction(settings, {pages = false,
     const source = await readFile(resolve(root, 'site/js/config.mjs'), 'utf8');
     const rest = source.slice(source.indexOf('\nexport const FILE_POLICIES'));
     const config = {...CONFIG, privateModeration:true, resourcesEndpoint:backend.vars.PUBLIC_API_ORIGIN + '/resources',
-      submissionEndpoint:backend.vars.PUBLIC_API_ORIGIN + '/submit', googleClientId, turnstileSiteKey};
+      submissionEndpoint:backend.vars.PUBLIC_API_ORIGIN + '/submit', siteOrigin:backend.vars.SITE_ORIGIN, googleClientId, turnstileSiteKey};
     await writeFile(resolve(output, 'js/config.mjs'), `// Production private moderation. No secrets.\nexport const CONFIG = ${JSON.stringify(config, null, 2)};\n${rest}`);
   }
   const migrations = await Promise.all(MIGRATIONS.map(async name => ({name,

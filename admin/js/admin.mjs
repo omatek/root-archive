@@ -94,12 +94,22 @@ function paintAnalyticsResources() {
     .some(value => value.toLowerCase().includes(search)));
   rows.sort((a, b) => {
     const left = a[analyticsSort], right = b[analyticsSort];
-    const order = typeof left === 'number' ? left - right : left.localeCompare(right);
+    const order = analyticsSort === 'view_count'
+      ? (left ?? -1) - (right ?? -1)
+      : typeof left === 'number'
+        ? left - right
+        : String(left).localeCompare(String(right));
     return analyticsDirection * order || a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
   });
   const body = $('analytics-resources');
   body.replaceChildren();
-  for (const row of rows) analyticsRow(body, [row.title, row.course, row.type, number.format(row.download_count), row.status], [3]);
+  for (const row of rows) {
+    analyticsRow(body, [
+      row.title, row.course, row.type,
+      row.view_count == null ? '—' : number.format(row.view_count),
+      number.format(row.download_count), row.status,
+    ], [3, 4]);
+  }
   $('analytics-resource-count').textContent = rows.length ? `${rows.length} of ${analytics.resources.length} resources shown.` : 'No matching resources.';
   for (const button of document.querySelectorAll('[data-sort]')) {
     if (button.dataset.sort === analyticsSort) button.parentElement.setAttribute('aria-sort', analyticsDirection === 1 ? 'ascending' : 'descending');
@@ -111,13 +121,14 @@ async function loadAnalytics() {
   analytics = await api('/analytics');
   const {overview, counter_baseline_at: baseline} = analytics;
   $('analytics-baseline').textContent = baseline
-    ? `Counters initialized ${date(baseline)}. Counts cover downloads since analytics went live.`
-    : 'Counts cover downloads since analytics went live.';
+    ? `Counters initialized ${date(baseline)}. Counts cover public downloads and study guide page loads since analytics went live.`
+    : 'Counts cover public downloads and study guide page loads since analytics went live.';
   const card = $('analytics-overview');
   card.replaceChildren();
   const topCourse = overview.top_course, topResource = overview.top_resource;
   const metrics = [
     ['Total recorded downloads', number.format(overview.total_downloads)],
+    ['Total study guide views', number.format(overview.total_guide_views ?? 0)],
     ['Currently published resources', number.format(overview.published_resources)],
     ['Published resources with downloads', number.format(overview.downloaded_published_resources)],
     ['Most downloaded course · historical', topCourse ? `${courseLabel(topCourse.course_id)} (${number.format(topCourse.download_count)})` : 'No downloads yet'],
@@ -132,10 +143,10 @@ async function loadAnalytics() {
   const courseBody = $('analytics-courses');
   courseBody.replaceChildren();
   for (const row of analytics.courses) analyticsRow(courseBody,
-    [courseLabel(row.course_id), number.format(row.download_count), number.format(row.published_download_count)], [1, 2]);
+    [courseLabel(row.course_id), number.format(row.download_count), number.format(row.published_download_count), number.format(row.guide_view_count ?? 0)], [1, 2, 3]);
   if (!analytics.courses.length) {
     const row = courseBody.insertRow(), cell = row.insertCell();
-    cell.colSpan = 3;
+    cell.colSpan = 4;
     cell.textContent = 'No courses with resources yet.';
   }
   message('Download statistics loaded.');
@@ -311,7 +322,7 @@ for (const tab of document.querySelectorAll('[data-view]')) tab.addEventListener
   $('queue-view').hidden = showingAnalytics;
   $('analytics-view').hidden = !showingAnalytics;
   $('view-heading').textContent = showingAnalytics ? 'Download analytics' : 'Moderation queue';
-  $('view-description').textContent = showingAnalytics ? 'Track downloads by resource and course.' : 'Review and prepare materials before publication.';
+  $('view-description').textContent = showingAnalytics ? 'Track downloads and study guide views by resource and course.' : 'Review and prepare materials before publication.';
   if (showingAnalytics) return loadAnalytics();
   $('view-help').textContent = view === 'pending' ? 'Unpublished records remain private until approved again.' : view === 'published' ? 'Saved edits are private candidates until approved. Unpublish to fix a resource without keeping it publicly available.' : 'Minimal private decision records. Removed and rejected content cannot be restored.';
   await loadRecords();
@@ -322,7 +333,7 @@ $('refresh-analytics').addEventListener('click',() => run(loadAnalytics,'status'
 $('analytics-search').addEventListener('input',paintAnalyticsResources);
 for (const button of document.querySelectorAll('[data-sort]')) button.addEventListener('click',() => {
   const key = button.dataset.sort;
-  analyticsDirection = key === analyticsSort ? -analyticsDirection : key === 'download_count' ? -1 : 1;
+  analyticsDirection = key === analyticsSort ? -analyticsDirection : ['download_count', 'view_count'].includes(key) ? -1 : 1;
   analyticsSort = key;
   paintAnalyticsResources();
 });

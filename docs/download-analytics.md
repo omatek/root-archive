@@ -1,10 +1,10 @@
 # Download analytics
 
-The moderation portal’s **Analytics** view reports successful public `GET /download/:id` responses. It counts direct public links and repeat requests. HEAD availability checks, failed requests and private file previews leave the counters unchanged. The metric measures responses initiated, so interrupted transfers and automated requests can count.
+The moderation portal’s **Analytics** view reports successful public `GET /download/:id` responses across published resources and study guide PDFs, as well as public `GET /guides/:slug` page loads for published study guides. It counts direct public links and repeat requests. `HEAD` availability checks, prefetch/prerender hints (`Sec-Purpose`, `Purpose`, `X-Moz`), failed requests, and private file previews leave the counters unchanged. The metric measures responses initiated, so interrupted transfers and automated requests can count.
 
-Each published resource starts with zero. Its counter stays with the resource ID through edits, file replacements, unpublication, republication and permanent removal. Historical totals include withdrawn resources. The permanently removed title remains scrubbed. Course totals use each resource’s current course assignment and show a separate subtotal for resources currently published.
+Each published resource or study guide starts with zero. Its counter stays with the stable ID through edits, file replacements, unpublication, republication and permanent removal. Historical totals include unpublished and removed items. Permanently removed titles remain scrubbed. Course totals use each item’s current course assignment and show a separate subtotal for resources currently published plus study guide page views.
 
-The Worker writes one atomic increment to D1 after it constructs a valid response, using the request’s background execution context. Write failures leave the download available and emit a generic failure event. Public catalog responses omit the counter. The private analytics endpoint uses the existing Access and administrator allowlist gate.
+The Worker writes one atomic increment to D1 (`AND status='published'`) after it constructs a valid response, using the request’s background execution context. Write failures leave the response available and emit a generic failure event. Public catalog responses omit the counters. The private analytics endpoint uses the existing Access and administrator allowlist gate.
 
 ## Release and verification
 

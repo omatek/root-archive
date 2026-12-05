@@ -38,7 +38,7 @@ export async function prepareStudentStaging({googleClientId, turnstileSiteKey, e
   const sourceConfig = await readFile(resolve(root, 'site/js/config.mjs'), 'utf8');
   const policies = sourceConfig.slice(sourceConfig.indexOf('\nexport const FILE_POLICIES'));
   const config = {...CONFIG, privateModeration:true, resourcesEndpoint:API_ORIGIN + '/resources',
-    submissionEndpoint:API_ORIGIN + '/submit', googleClientId, turnstileSiteKey};
+    submissionEndpoint:API_ORIGIN + '/submit', siteOrigin:STUDENT_ORIGIN, googleClientId, turnstileSiteKey};
   await writeFile(resolve(output, 'js/config.mjs'), `// Isolated staging build. No secrets.\nexport const CONFIG = ${JSON.stringify(config, null, 2)};\n${policies}`);
   let html = await readFile(resolve(output, 'index.html'), 'utf8');
   const notice = pausedSetup && !googleClientId ? ' Setup in progress: Google sign-in is not configured; submissions remain paused.' : '';

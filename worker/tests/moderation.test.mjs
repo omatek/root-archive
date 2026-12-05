@@ -23,7 +23,7 @@ const {privateKey: wrongKey} = await generateKeyPair('RS256');
 const jwks = {keys:[{...await exportJWK(publicKey), kid:'moderation-fixture', alg:'RS256', use:'sig'}]};
 const testWindowStart=Date.now()-60000;
 const baseBindings = {
-  ADMIN_ORIGIN:adminOrigin, PUBLIC_API_ORIGIN:publicOrigin, ALLOWED_ORIGIN:studentOrigin,
+  ADMIN_ORIGIN:adminOrigin, PUBLIC_API_ORIGIN:publicOrigin, ALLOWED_ORIGIN:studentOrigin, SITE_ORIGIN:studentOrigin,
   ACCESS_ISSUER:issuer, ACCESS_AUD:'synthetic-admin-app', ADMIN_EMAILS:actor,
   GOOGLE_CLIENT_ID:'synthetic-google-app', TURNSTILE_SECRET:'synthetic-turnstile',
   STAGING_STUDENT_EMAILS:studentEmail,
@@ -40,7 +40,7 @@ const studentToken = (patch={}, key) => sign({iss:'https://accounts.google.com',
   email:studentEmail,hd:'std.aum.edu.jo',email_verified:true,...patch},key);
 async function dispatch(request) {
   const body = ['GET','HEAD'].includes(request.method) ? undefined : await request.arrayBuffer();
-  return mf.dispatchFetch(request.url,{method:request.method,headers:Object.fromEntries(request.headers),body});
+  return mf.dispatchFetch(request.url,{method:request.method,headers:Object.fromEntries(request.headers),body,redirect:request.redirect});
 }
 async function admin(path, {method='GET',body,jwt,headers={}}={}) {
   const requestHeaders = {'Cf-Access-Jwt-Assertion':jwt ?? await adminToken(),...headers};
@@ -122,7 +122,7 @@ test.before(async () => {
     .bind('0006_resource_download_analytics.sql','2026-11-25 09:15:00').run();
 });
 test.beforeEach(async () => {
-  await db.batch(['DELETE FROM operator_imports','DELETE FROM contributor_authorizations','DELETE FROM moderation_audit','DELETE FROM resources','DELETE FROM file_revisions','DELETE FROM submissions'].map(sql=>db.prepare(sql)));
+  await db.batch(['DELETE FROM study_guide_audit','DELETE FROM study_guide_revisions','DELETE FROM study_guides','DELETE FROM operator_imports','DELETE FROM contributor_authorizations','DELETE FROM moderation_audit','DELETE FROM resources','DELETE FROM file_revisions','DELETE FROM submissions'].map(sql=>db.prepare(sql)));
   await db.prepare('UPDATE cleanup_state SET cursor=NULL,version=1 WHERE singleton=1').run();
   const listed=await bucket.list();
   if(listed.objects.length) await bucket.delete(listed.objects.map(o=>o.key));
@@ -1064,7 +1064,7 @@ test('counts survive edits, replacement, unpublication, republication and perman
 test('protected analytics reports historical and current aggregates, zero state and deterministic top results',async()=>{
   const empty=await readAnalytics();
   assert.equal(empty.counter_baseline_at,'2026-11-25T09:15:00.000Z');
-  assert.deepEqual(empty.overview,{total_downloads:0,published_resources:0,downloaded_published_resources:0,top_course:null,top_resource:null});
+  assert.deepEqual(empty.overview,{total_downloads:0,total_guide_views:0,published_resources:0,published_study_guides:0,downloaded_published_resources:0,top_course:null,top_resource:null});
   assert.deepEqual(empty.resources,[]);
   const published=await approveResource(await create({title:'Published fixture'}));
   const withdrawn=await approveResource(await create({title:'Withdrawn fixture'}));
@@ -1080,7 +1080,9 @@ test('protected analytics reports historical and current aggregates, zero state 
   assert.equal(response.headers.get('Access-Control-Allow-Origin'),null);
   const result=await read(response);
   assert.equal(result.overview.total_downloads,8);
+  assert.equal(result.overview.total_guide_views,0);
   assert.equal(result.overview.published_resources,2);
+  assert.equal(result.overview.published_study_guides,0);
   assert.equal(result.overview.downloaded_published_resources,1);
   assert.equal(result.overview.top_course.course_id,course.id);
   assert.equal(result.overview.top_resource.id,withdrawn.submission.id);
@@ -1088,10 +1090,219 @@ test('protected analytics reports historical and current aggregates, zero state 
     [withdrawn.submission.id,5,'unpublished'],[published.submission.id,3,'published'],[zero.submission.id,0,'published'],
   ]);
   assert.deepEqual(result.courses,[
-    {course_id:course.id,download_count:8,published_download_count:3},
-    {course_id:otherCourse.id,download_count:0,published_download_count:0},
+    {course_id:course.id,download_count:8,published_download_count:3,guide_view_count:0},
+    {course_id:otherCourse.id,download_count:0,published_download_count:0,guide_view_count:0},
   ]);
   for(const jwt of [await studentToken(),await adminToken({email:studentEmail}),await adminToken({},wrongKey)]) {
     assert.ok([401,403].includes((await admin('/admin/api/analytics',{jwt})).status));
   }
+});
+
+const guideScript = 'console.log("study-guide-ok");';
+const validGuideHtml = `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><style>@font-face{font-family:Barlow;src:url('/assets/fonts/barlow-semi-condensed-latin-700-normal.woff2') format('woff2');}</style></head>
+<body>
+  <header>
+    <a data-guide-home href="#top">root/archive</a>
+    <a data-guide-course href="#course">Course</a>
+    <a data-guide-about href="#about">About</a>
+    <a data-export-pdf href="#print">Export PDF</a>
+  </header>
+  <main><svg viewBox="0 0 100 40"><marker id="arr-slate"></marker><path marker-end="url(#arr-slate)"/></svg></main>
+  <script>${guideScript}</script>
+</body>
+</html>`;
+const validGuidePdf = '%PDF-1.7\n%study-guide-v1';
+
+function guideForm(patch={}) {
+  const data=new FormData();
+  const htmlBody=patch.htmlBody ?? validGuideHtml;
+  const pdfBody=patch.pdfBody ?? validGuidePdf;
+  for (const [k,v] of Object.entries({
+    course_id:course.id, slug:'data-security-midterm', title:'Midterm Study Guide',
+    scope:'Weeks 1–6', semester:'', version:'v1',
+    html:new File([htmlBody],'guide.html',{type:'text/html'}),
+    pdf:new File([pdfBody],'guide.pdf',{type:'application/pdf'}),
+  })) {
+    data.set(k, patch[k] ?? v);
+  }
+  return data;
+}
+
+test('study guides validate strict HTML/PDF constraints, require admin auth, rewrite hosted links, enforce CSP, count views/downloads excluding prefetch, and clean up R2 cleanly', async () => {
+  // Student portal strictly rejects Study Guide type and HTML uploads.
+  assert.equal((await submit({type:'Study Guide'})).status,400);
+  assert.equal((await submit({file:new File([validGuideHtml],'guide.html',{type:'text/html'})})).status,400);
+
+  // Anonymous/student/wrong-origin access to admin study guide endpoints fails.
+  assert.equal((await dispatch(new Request(`${adminOrigin}/admin/api/study-guides`,{method:'POST',body:guideForm(),headers:{Origin:adminOrigin,'X-Requested-With':'root-admin'}}))).status,401);
+  for (const jwt of ['', await studentToken(), await adminToken({email:studentEmail})]) {
+    assert.ok([401,403].includes((await admin('/admin/api/study-guides',{method:'POST',body:guideForm(),jwt})).status));
+  }
+  assert.equal((await dispatch(new Request(publicOrigin+'/admin/api/study-guides'))).status,404);
+
+  // Reject XSS vectors, external resources, multiple scripts, bad slug/PDF before D1/R2 writes.
+  for (const badHtml of [
+    '<!doctype html><button onclick="alert(1)">x</button>',
+    '<!doctype html><img src="https://attacker.invalid/p.png">',
+    '<!doctype html><iframe src="/"></iframe>',
+    '<!doctype html><script>1</script><script>2</script>',
+    '<!doctype html><style>@import "https://evil.invalid/x.css";</style>',
+    '<!doctype html><base href="https://evil.invalid/">',
+  ]) {
+    const bad=await admin('/admin/api/study-guides',{method:'POST',body:guideForm({html:new File([badHtml],'bad.html',{type:'text/html'})})});
+    assert.equal(bad.status,400);
+  }
+  assert.equal((await admin('/admin/api/study-guides',{method:'POST',body:guideForm({slug:'Bad_Slug'})})).status,400);
+  assert.equal((await admin('/admin/api/study-guides',{method:'POST',body:guideForm({pdf:new File(['notpdf'],'bad.pdf',{type:'application/pdf'})})})).status,400);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM study_guides').first()).n,0);
+  assert.equal((await bucket.list()).objects.length,0);
+
+  // Upload draft v1 via admin API: private until published.
+  const uploadRes=await admin('/admin/api/study-guides',{method:'POST',body:guideForm()});
+  assert.equal(uploadRes.status,201,await uploadRes.clone().text());
+  const draft=await uploadRes.json();
+  const id=draft.guide.id, rev1=draft.guide.current_revision_id;
+  assert.equal(draft.guide.status,'draft');
+  assert.equal(draft.revisions[0].status,'ready');
+  assert.equal(draft.revisions[0].script_sha256,createHash('sha256').update(guideScript).digest('base64'));
+  assert.equal((await bucket.list()).objects.length,2);
+  assert.equal((await dispatch(new Request(`${studentOrigin}/guides/data-security-midterm`))).status,404);
+  assert.equal((await publicDownload(id)).status,404);
+  assert.deepEqual((await publicCatalog()).resources,[]);
+
+  // Admin file downloads must use attachment + FILE_CSP (never inline HTML on admin origin).
+  const adminHtml=await admin(`/admin/api/study-guides/${id}/files/${rev1}?artifact=html`);
+  assert.equal(adminHtml.status,200);
+  assert.match(adminHtml.headers.get('Content-Disposition'),/^attachment;/);
+  assert.match(adminHtml.headers.get('Content-Security-Policy'),/sandbox/);
+  await adminHtml.text();
+
+  // Publish v1 and verify HTMLRewriter + strict CSP + public catalog + PDF download + analytics.
+  const pubRes=await admin(`/admin/api/study-guides/${id}/publish`,{
+    method:'POST', body:{record_version:draft.guide.record_version, revision_id:rev1},
+  });
+  const published=await read(pubRes);
+  assert.equal(published.guide.status,'published');
+  assert.equal(published.public_guide_url,`${studentOrigin}/guides/data-security-midterm`);
+  assert.equal(published.public_pdf_url,`${publicOrigin}/download/${id}`);
+
+  // Trailing slash redirects cleanly without counting a view.
+  const redir=await dispatch(new Request(`${studentOrigin}/guides/data-security-midterm/`,{redirect:'manual'}));
+  assert.equal(redir.status,308);
+  assert.equal(redir.headers.get('Location'),`${studentOrigin}/guides/data-security-midterm`);
+
+  // GET /guides/:slug via Miniflare workerd exercises real HTMLRewriter & CSP headers.
+  const viewRes=await dispatch(new Request(`${studentOrigin}/guides/data-security-midterm`));
+  assert.equal(viewRes.status,200);
+  assert.match(viewRes.headers.get('Content-Type'),/^text\/html/);
+  assert.match(viewRes.headers.get('Cache-Control'),/no-store/);
+  assert.equal(viewRes.headers.get('Cross-Origin-Opener-Policy'),'same-origin');
+  const expectedHash=createHash('sha256').update(guideScript).digest('base64');
+  assert.equal(
+    viewRes.headers.get('Content-Security-Policy'),
+    `default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${expectedHash}'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'`
+  );
+  const renderedHtml=await viewRes.text();
+  assert.match(renderedHtml,new RegExp(`href="${publicOrigin}/download/${id}"`));
+  assert.match(renderedHtml,/data-hosted-pdf="1"/);
+  assert.match(renderedHtml,/data-guide-home[^>]*href="\/"/);
+  assert.match(renderedHtml,new RegExp(`data-guide-course[^>]*href="/\\?course=${course.id}"`));
+  assert.match(renderedHtml,/data-guide-about[^>]*href="\/\?view=about"/);
+
+  // HEAD and prefetch/prerender must NOT increment view_count.
+  assert.equal((await dispatch(new Request(`${studentOrigin}/guides/data-security-midterm`,{method:'HEAD'}))).status,200);
+  for(const headers of [{'Sec-Purpose':'prefetch'},{'Sec-Purpose':'prerender'},{'Purpose':'prefetch'},{'X-Moz':'prefetch'}]) {
+    const r=await dispatch(new Request(`${studentOrigin}/guides/data-security-midterm`,{headers}));
+    assert.equal(r.status,200);
+    await r.text();
+  }
+
+  const deadline=Date.now()+3000;
+  while(Date.now()<deadline && (await db.prepare('SELECT view_count FROM study_guides WHERE id=?').bind(id).first()).view_count!==1) {
+    await new Promise(r=>setTimeout(r,15));
+  }
+  assert.equal((await db.prepare('SELECT view_count FROM study_guides WHERE id=?').bind(id).first()).view_count,1);
+
+  // Catalog includes Study Guide without exposing private counters.
+  const cat=await publicCatalog();
+  assert.equal(cat.resources.length,1);
+  assert.deepEqual(cat.resources[0],{
+    id, course_id:course.id, type:'Study Guide', title:'Midterm Study Guide', semester:'',
+    contributor:null, created_at:published.guide.published_at,
+    asset_url:`${publicOrigin}/download/${id}`, guide_url:`${studentOrigin}/guides/data-security-midterm`,
+    scope:'Weeks 1–6', version:'v1',
+  });
+  assert.ok(!Object.hasOwn(cat.resources[0],'view_count'));
+  assert.ok(!Object.hasOwn(cat.resources[0],'download_count'));
+
+  // Public PDF download serves exact PDF with guide filename and counts once.
+  const pdfHead=await publicDownload(id,'HEAD');
+  assert.equal(pdfHead.status,200);
+  assert.equal(pdfHead.headers.get('Content-Disposition'),'attachment; filename="guide-data-security-midterm-v1.pdf"');
+  const pdfGet=await publicDownload(id,'GET');
+  assert.equal(pdfGet.status,200);
+  assert.equal(await pdfGet.text(),validGuidePdf);
+  const dlDeadline=Date.now()+3000;
+  while(Date.now()<dlDeadline && (await db.prepare('SELECT download_count FROM study_guides WHERE id=?').bind(id).first()).download_count!==1) {
+    await new Promise(r=>setTimeout(r,15));
+  }
+  assert.equal((await db.prepare('SELECT download_count FROM study_guides WHERE id=?').bind(id).first()).download_count,1);
+
+  // Analytics unifies study guide views + PDF downloads.
+  const stats=await readAnalytics();
+  assert.equal(stats.overview.total_guide_views,1);
+  assert.equal(stats.overview.total_downloads,1);
+  assert.equal(stats.overview.published_resources,1);
+  assert.equal(stats.overview.published_study_guides,1);
+  assert.deepEqual(stats.courses,[{course_id:course.id,download_count:1,published_download_count:1,guide_view_count:1}]);
+  assert.equal(stats.resources[0].type,'Study Guide');
+  assert.equal(stats.resources[0].view_count,1);
+  assert.equal(stats.resources[0].download_count,1);
+
+  // Upload v2 draft while v1 remains published (v1 PDF & live version label remain intact).
+  const v2Upload=await admin('/admin/api/study-guides',{
+    method:'POST',
+    body:guideForm({version:'v2', pdf:new File(['%PDF-1.7\n%study-guide-v2'],'guide-v2.pdf',{type:'application/pdf'})}),
+  });
+  assert.equal(v2Upload.status,201);
+  const v2Draft=await v2Upload.json();
+  const rev2=v2Draft.guide.current_revision_id;
+  assert.equal(v2Draft.guide.version,'v1');
+  assert.equal(await (await publicDownload(id)).text(),validGuidePdf);
+
+  // Publish v2 -> superseded v1 is deleted cleanly; PDF download serves v2 with guide-...-v2.pdf filename.
+  const v2Pub=await read(await admin(`/admin/api/study-guides/${id}/publish`,{
+    method:'POST', body:{record_version:v2Draft.guide.record_version, revision_id:rev2},
+  }));
+  assert.equal(v2Pub.guide.version,'v2');
+  assert.equal((await bucket.list()).objects.length,2);
+  const pdfGetV2=await publicDownload(id,'GET');
+  assert.equal(pdfGetV2.headers.get('Content-Disposition'),'attachment; filename="guide-data-security-midterm-v2.pdf"');
+  assert.equal(await pdfGetV2.text(),'%PDF-1.7\n%study-guide-v2');
+
+  // Unpublish retains R2 objects privately while revoking public routes.
+  const unpub=await read(await admin(`/admin/api/study-guides/${id}/unpublish`,{
+    method:'POST', body:{record_version:v2Pub.guide.record_version, reason:'Editorial review'},
+  }));
+  assert.equal((await dispatch(new Request(`${studentOrigin}/guides/data-security-midterm`))).status,404);
+  assert.equal((await publicDownload(id)).status,404);
+  assert.deepEqual((await publicCatalog()).resources,[]);
+  assert.equal((await bucket.list()).objects.length,2);
+
+  // Re-publish keeps accumulated counters, then permanent removal deletes all R2 objects cleanly.
+  const repub=await read(await admin(`/admin/api/study-guides/${id}/publish`,{
+    method:'POST', body:{record_version:unpub.guide.record_version, revision_id:rev2},
+  }));
+  assert.equal((await dispatch(new Request(`${studentOrigin}/guides/data-security-midterm`))).status,200);
+  const removed=await read(await admin(`/admin/api/study-guides/${id}/remove`,{
+    method:'POST', body:{record_version:repub.guide.record_version, reason:'Archived'},
+  }));
+  assert.equal(removed.guide.status,'removed');
+  assert.equal(removed.guide.title,'Removed material');
+  assert.equal((await dispatch(new Request(`${studentOrigin}/guides/data-security-midterm`))).status,404);
+  assert.equal((await publicDownload(id)).status,404);
+  assert.equal((await bucket.list()).objects.length,0);
+  assert.equal(removed.audit[0].action,'guide_removed');
 });
