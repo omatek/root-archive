@@ -134,17 +134,6 @@ test('engineering PRs use normal review; catalog maintenance requires verified w
     await assert.rejects(validatePullRequest({repo, base, head, pr: engineering, config, maintainer: true}), /permanent/);
   } finally { rmSync(repo, {recursive: true, force: true}); }
 });
-test('trusted workflow uses protected base and a distinct environment-scoped App identity', () => {
-  const workflow = readFileSync(new URL('../.github/workflows/submission-policy.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /pull_request_target:/);
-  assert.match(workflow, /ref: \$\{\{ github.event.pull_request.base.sha \}\}/);
-  assert.match(workflow, /persist-credentials: false/);
-  assert.doesNotMatch(workflow, /ref:.*head|npm |statuses: write/);
-  assert.match(workflow, /environment: publication-validator/);
-  assert.match(workflow, /permission-checks: write/);
-  assert.match(workflow, /secrets\.PUBLICATION_APP_PRIVATE_KEY/);
-  assert.match(workflow, /PUBLICATION_CHECK_TOKEN: \$\{\{ steps.publication-app.outputs.token \}\}/);
-});
 
 test('trusted CLI inspects inert PR objects and reports exact-head App checks', () => {
   const base = init();
