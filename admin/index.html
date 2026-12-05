@@ -33,7 +33,7 @@
     <div id="analytics-view" hidden>
       <section class="section" aria-labelledby="analytics-overview-heading">
         <h2 id="analytics-overview-heading">Overview</h2>
-        <p class="help">Each count represents a successful public download response initiated. Repeat requests count separately. Historical totals include unpublished and removed resources.</p>
+        <p class="help">Each count represents a successful public download or published study guide page load initiated. Repeat requests count separately. Historical totals include unpublished and removed resources.</p>
         <p id="analytics-baseline" class="help"></p>
         <dl id="analytics-overview" class="analytics-overview"></dl>
       </section>
@@ -50,6 +50,7 @@
               <th scope="col"><button class="text-button" data-sort="title">Resource title</button></th>
               <th scope="col"><button class="text-button" data-sort="course">Course</button></th>
               <th scope="col"><button class="text-button" data-sort="type">Type</button></th>
+              <th scope="col" class="numeric"><button class="text-button" data-sort="view_count">Views</button></th>
               <th scope="col" class="numeric" aria-sort="descending"><button class="text-button" data-sort="download_count">Downloads</button></th>
               <th scope="col"><button class="text-button" data-sort="status">Publication status</button></th>
             </tr></thead>
@@ -59,10 +60,10 @@
       </section>
       <section class="section" aria-labelledby="course-stats-heading">
         <h2 id="course-stats-heading">Course statistics</h2>
-        <p class="help">Downloads are grouped by each resource’s current course assignment.</p>
+        <p class="help">Downloads and study guide views are grouped by each resource’s current course assignment.</p>
         <div class="analytics-table" role="region" aria-labelledby="course-stats-heading" tabindex="0">
           <table aria-labelledby="course-stats-heading">
-            <thead><tr><th scope="col">Course</th><th scope="col" class="numeric">Historical downloads</th><th scope="col" class="numeric">Downloads of currently published resources</th></tr></thead>
+            <thead><tr><th scope="col">Course</th><th scope="col" class="numeric">Historical downloads</th><th scope="col" class="numeric">Downloads of currently published resources</th><th scope="col" class="numeric">Study guide views</th></tr></thead>
             <tbody id="analytics-courses"></tbody>
           </table>
         </div>

@@ -1,5 +1,5 @@
 import { loadCatalog, filterCourses, paginateCourses, readRoute, routeUrl } from './catalog.mjs';
-import { TRACKS, TRACK_LABELS, TYPES, TYPE_HEADINGS } from './config.mjs';
+import { TRACKS, TRACK_LABELS, CATALOG_TYPES, TYPE_HEADINGS } from './config.mjs';
 import { $, el, link, externalLink, focusHeading, arrowIcon } from './dom.mjs';
 import { createContribution } from './contribution.mjs';
 
@@ -168,7 +168,7 @@ function renderSteps(parent) {
 }
 function renderResources(course, container, type = '') {
   container.replaceChildren();
-  for (const category of TYPES) {
+  for (const category of CATALOG_TYPES) {
     const resources = course.resources.filter(resource => resource.type === category && (!type || type === category));
     if (!resources.length) continue;
     const group = el('section', 'resource-group');
@@ -176,17 +176,28 @@ function renderResources(course, container, type = '') {
     group.append(heading);
     const list = el('ul', 'resource-list');
     for (const resource of resources) {
-      const row = el('li', 'resource-row');
+      const isGuide = resource.type === 'Study Guide';
+      const row = el('li', `resource-row${isGuide ? ' is-study-guide' : ''}`);
       const info = el('div');
       info.append(el('h4', '', resource.title));
-      info.append(el('p', 'resource-meta', [resource.type, resource.semester, resource.contributor && `Shared by ${resource.contributor}`].filter(Boolean).join(' · ')));
-      const extension = /\.(pdf|docx|zip|png|jpg)$/i.exec(new URL(resource.asset_url).pathname)?.[1].toUpperCase();
-      const open = externalLink(extension === 'ZIP' ? 'Open ZIP ↗' : `Open ${extension || 'file'} ↗`, resource.asset_url, 'resource-open');
-      open.setAttribute('aria-label', `Open ${resource.title} (opens in a new tab)`);
-      const actions = el('div', 'resource-actions');
+      info.append(el('p', 'resource-meta', (isGuide
+        ? [resource.type, resource.scope, resource.version, resource.semester, resource.contributor && `Shared by ${resource.contributor}`]
+        : [resource.type, resource.semester, resource.contributor && `Shared by ${resource.contributor}`]
+      ).filter(Boolean).join(' · ')));
+      const actions = el('div', `resource-actions${isGuide ? ' study-guide-actions' : ''}`);
       const notice = el('p', 'download-notice');
       notice.append('Download for personal study. See the ', link('Terms of Use', './policies/terms-of-use.html'), ' for reuse and sharing.');
-      actions.append(open, notice);
+      if (isGuide) {
+        const readGuide = link('Read interactive guide ↗', resource.guide_url, 'button guide-open');
+        const downloadPdf = externalLink('Download PDF ↗', resource.asset_url, 'resource-open');
+        downloadPdf.setAttribute('aria-label', `Download ${resource.title} PDF (opens in a new tab)`);
+        actions.append(readGuide, downloadPdf, notice);
+      } else {
+        const extension = /\.(pdf|docx|zip|png|jpg)$/i.exec(new URL(resource.asset_url).pathname)?.[1].toUpperCase();
+        const open = externalLink(extension === 'ZIP' ? 'Open ZIP ↗' : `Open ${extension || 'file'} ↗`, resource.asset_url, 'resource-open');
+        open.setAttribute('aria-label', `Open ${resource.title} (opens in a new tab)`);
+        actions.append(open, notice);
+      }
       row.append(info, actions); list.append(row);
     }
     group.append(list); container.append(group);
@@ -228,7 +239,7 @@ function renderCourse() {
     const filter = el('div', 'resource-filter');
     const label = el('label', '', 'Filter materials by type'); label.htmlFor = 'resource-type-filter';
     const select = el('select'); select.id = 'resource-type-filter'; select.append(new Option('All resource types', ''));
-    for (const type of TYPES.filter(t => course.resources.some(r => r.type === t))) select.append(new Option(type, type));
+    for (const type of CATALOG_TYPES.filter(t => course.resources.some(r => r.type === t))) select.append(new Option(type, type));
     select.value = course.resources.some(r => r.type === history.state?.resourceType) ? history.state.resourceType : '';
     selectedType = select.value || '';
     const status = el('p', 'sr-only'); status.setAttribute('role', 'status');

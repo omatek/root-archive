@@ -1054,3 +1054,40 @@ test('mobile track buttons stay on one scrollable row and work with keyboard foc
     await noOverflow(p); await accessible(p);
   } finally { await s.close(); }
 });
+
+test('interactive Study Guides pin first with safe reader and PDF links while contributions exclude Study Guide', async () => {
+  const guideId = '12345678-1234-4123-8123-123456789abc';
+  const noteId = '22345678-1234-4123-8123-123456789abc';
+  const studyGuide = {
+    id: guideId, course_id: '0403272', type: 'Study Guide', title: 'Midterm Study Guide',
+    semester: '', contributor: null, created_at: '2026-12-01T00:00:00.000Z',
+    asset_url: `https://api.rootamman.com/download/${guideId}`,
+    guide_url: 'https://archive.rootamman.com/guides/data-security-analytics-midterm',
+    scope: 'Weeks 1–6', version: 'v1',
+  };
+  const regular = {
+    id: noteId, course_id: '0403272', type: 'Notes', title: 'Lecture notes summary',
+    semester: 'Fall 2026', contributor: null, created_at: '2026-12-02T00:00:00.000Z',
+    asset_url: `https://api.rootamman.com/download/${noteId}`,
+  };
+  const s = await setup({privateModeration: true, resources: [regular, studyGuide]});
+  const p = s.page;
+  try {
+    await s.goto('/?course=0403272');
+    assert.deepEqual(await p.locator('.resource-group h3').allTextContents(), ['Study Guides · 1', 'Notes · 1']);
+    const guideRow = p.locator('.resource-row.is-study-guide');
+    assert.equal(await guideRow.count(), 1);
+    assert.match(await guideRow.locator('.resource-meta').innerText(), /Study Guide · Weeks 1–6 · v1/);
+    const readerLink = guideRow.locator('a.guide-open');
+    assert.equal(await readerLink.getAttribute('href'), studyGuide.guide_url);
+    assert.equal(await readerLink.getAttribute('data-nav'), null);
+    assert.equal(await guideRow.locator('a.resource-open').getAttribute('href'), studyGuide.asset_url);
+    assert.equal(await guideRow.locator('.download-notice a').getAttribute('href'), './policies/terms-of-use.html');
+    await openContribution(p, false);
+    assert.deepEqual(await p.locator('#contribution-type option').allTextContents(), ['Choose a type', ...TYPES]);
+    assert.equal(TYPES.includes('Study Guide'), false);
+    await p.keyboard.press('Escape');
+    for (const width of [320, 1440]) { await p.setViewportSize({width, height: 900}); await noOverflow(p); }
+    await accessible(p);
+  } finally { await s.close(); }
+});

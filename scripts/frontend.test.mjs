@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { parseCatalog, filterCourses, paginateCourses, readRoute, routeUrl, validateFile, cleanText, loadCatalog, loadPublishedResources } from '../site/js/catalog.mjs';
-import { CONFIG, TYPES } from '../site/js/config.mjs';
+import { CONFIG, TYPES, CATALOG_TYPES } from '../site/js/config.mjs';
 import { validateCatalogs } from './catalog-policy.mjs';
 
 const courses = JSON.parse(await readFile(new URL('../site/courses.json', import.meta.url)));
@@ -187,4 +187,33 @@ test('directory pagination bounds and filters cover the complete catalog exactly
   }
   assert.equal(readRoute('https://archive.example/?page=3&page=4').page, 3);
   assert.equal(routeUrl({page:1}), '/');
+});
+
+test('catalog accepts valid interactive Study Guides and enforces guide_url origin/path contracts', () => {
+  assert.deepEqual(CATALOG_TYPES, ['Study Guide', ...TYPES]);
+  const id = '12345678-1234-4123-8123-123456789abc';
+  const guide = {
+    id, course_id: '0403272', type: 'Study Guide', title: 'Data & Security Analytics — Midterm Guide',
+    semester: '', contributor: null, asset_url: `https://api.rootamman.com/download/${id}`,
+    guide_url: 'https://archive.rootamman.com/guides/data-security-analytics-midterm',
+    scope: 'Weeks 1–6', version: 'v1', created_at: '2026-12-01T00:00:00.000Z',
+  };
+  const policy = { allowEmptySemester: true, downloadOrigin: 'https://api.rootamman.com', guideOrigin: 'https://archive.rootamman.com' };
+  const catalog = parseCatalog(courses, [guide], policy);
+  assert.equal(catalog.byId.get('0403272').resources[0].guide_url, guide.guide_url);
+  for (const patch of [
+    { guide_url: undefined },
+    { guide_url: 'https://evil.invalid/guides/data-security-analytics-midterm' },
+    { guide_url: 'https://archive.rootamman.com/guides/Bad_Slug' },
+    { guide_url: 'https://archive.rootamman.com/guides/ab' },
+    { guide_url: 'https://archive.rootamman.com/guides/midterm?preview=1' },
+    { guide_url: 'https://archive.rootamman.com/notes/midterm' },
+    { version: 'draft-1' },
+  ]) {
+    assert.throws(() => parseCatalog(courses, [{ ...guide, ...patch }], policy));
+  }
+  assert.throws(() => parseCatalog(courses, [{
+    ...sample, id, semester: '', asset_url: `https://api.rootamman.com/download/${id}`,
+    guide_url: 'https://archive.rootamman.com/guides/should-be-rejected',
+  }], policy));
 });

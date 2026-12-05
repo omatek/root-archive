@@ -21,10 +21,11 @@ test('production preparation isolates bindings, emits paused phases and pins the
     assert.deepEqual(result.migrations.map(m=>m.name),MIGRATIONS);
     assert.ok(result.migrations.every(m=>/^[0-9a-f]{64}$/.test(m.sha256)));
     for(const [file,hosts] of [['moderation-unrouted.json',[]],['moderation-admin.json',['moderation.rootamman.com']],
-      ['moderation-cutover.json',['moderation.rootamman.com','api.rootamman.com']]]) {
+      ['moderation-cutover.json',['moderation.rootamman.com','api.rootamman.com','archive.rootamman.com/guides/*']]]) {
       const config=JSON.parse(await readFile(resolve(configOutput,file)));
       assert.deepEqual(config.routes.map(r=>r.pattern),hosts);
       assert.equal(config.vars.SUBMISSIONS_ENABLED,'false');assert.equal(config.vars.CONTRIBUTOR_MODE,'production');
+      assert.equal(config.vars.SITE_ORIGIN,'https://archive.rootamman.com');
       assert.equal(config.workers_dev,false);assert.equal(config.preview_urls,false);assert.equal(config.assets.run_worker_first,true);
       assert.equal(config.d1_databases[0].database_id,settings.databaseId);
       assert.equal(config.r2_buckets[0].bucket_name,'root-archive-private-production');
