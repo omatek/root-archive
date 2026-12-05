@@ -994,14 +994,19 @@ test('public GET counts once per response, including concurrent direct links, wi
   assert.ok(!Object.hasOwn((await publicCatalog()).resources[0],'download_count'));
 });
 
-test('HEAD, administrative previews, missing files, bad integrity and unavailable resources do not schedule increments',async()=>{
+test('HEAD, prefetch, administrative previews, missing files, bad integrity and unavailable resources do not schedule increments',async()=>{
   let record=await approveResource(await create());
   const id=record.submission.id, revision=record.submission.candidate_revision_id;
   const waits=[];
-  const inspect=(target=id,method='GET')=>invokeNode(new Request(publicOrigin+'/download/'+target,{method}),{},undefined,{
+  const inspect=(target=id,method='GET',headers={})=>invokeNode(new Request(publicOrigin+'/download/'+target,{method,headers}),{},undefined,{
     waitUntil:task=>waits.push(task),
   });
   assert.equal((await inspect(id,'HEAD')).status,200);
+  for(const headers of [{'Sec-Purpose':'prefetch'},{'Sec-Purpose':'prefetch;prerender'},{'Purpose':'prefetch'},{'X-Moz':'prefetch'}]) {
+    const res=await inspect(id,'GET',headers);
+    assert.equal(res.status,200);
+    assert.equal(await res.text(),'%PDF-original');
+  }
   const preview=await admin(`/admin/api/submissions/${id}/files/${revision}`);
   assert.equal(preview.status,200);
   await preview.arrayBuffer();

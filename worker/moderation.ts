@@ -220,9 +220,16 @@ async function listPublic(url: URL, env: ModerationEnv) {
     .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'') : null;
   return json({resources:resources.slice(0,200).map(r => publicRecord(r,env)),next_cursor:next},200,{'Access-Control-Allow-Origin':'*'});
 }
+function isPrefetchRequest(request: Request) {
+  for (const header of ['Sec-Purpose', 'Purpose', 'X-Moz']) {
+    const value = request.headers.get(header);
+    if (value && /\b(?:prefetch|prerender)\b/i.test(value)) return true;
+  }
+  return false;
+}
 async function recordDownload(env: ModerationEnv, id: string) {
   try {
-    await statement(env,'UPDATE resources SET download_count=download_count+1 WHERE id=?',id).run();
+    await statement(env,"UPDATE resources SET download_count=download_count+1 WHERE id=? AND status='published'",id).run();
   } catch {
     console.error(JSON.stringify({event:'resource_download_count_failed'}));
   }
@@ -246,7 +253,7 @@ async function download(request: Request, env: ModerationEnv, id: string, ctx: E
     'Content-Length':String(live.size), 'Content-Disposition':`attachment; filename="resource-${id}${extension}"`,
     'Content-Security-Policy':FILE_CSP, 'Cross-Origin-Resource-Policy':'cross-origin'};
   const response = new Response(request.method === 'HEAD' ? null : (object as R2ObjectBody).body, {headers});
-  if (request.method === 'GET') ctx.waitUntil(recordDownload(env,id));
+  if (request.method === 'GET' && !isPrefetchRequest(request)) ctx.waitUntil(recordDownload(env,id));
   return response;
 }
 async function downloadAnalytics(env: ModerationEnv) {
