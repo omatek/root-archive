@@ -1,7 +1,6 @@
 # root/archive
 
-Independent student-led academic resource archive for American University of
-Madaba (`std.aum.edu.jo`) students: a static Cloudflare Pages catalog (`site/`),
+Independent student-led academic resource archive: a static Cloudflare Pages catalog (`site/`),
 a private moderation Cloudflare Worker (`worker/moderation.ts`), D1 metadata and
 private R2 storage, an Access-protected administrator portal (`admin/`), and
 curated interactive Study Guides (`/guides/:slug`).
@@ -15,7 +14,7 @@ curated interactive Study Guides (`/guides/:slug`).
   `POST /submit`.
 - **Private moderation backend (`worker/moderation.ts` + `worker/migrations/`):**
   D1-gated publication state (`0001`–`0007`), private R2 revisions, Google RS256
-  `std.aum.edu.jo` authentication, Turnstile verification, and bounded R2 cleanup.
+  eligible-student authentication, Turnstile verification, and bounded R2 cleanup.
 - **Administrator portal (`admin/`):** Served by the moderation Worker with
   `assets.run_worker_first: true` behind Cloudflare Access + Worker JWT/email
   allowlist verification (`worker/moderation-auth.ts`). Supports moderation

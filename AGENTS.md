@@ -72,3 +72,12 @@ operations. No Cloudflare deployments, D1/R2 mutations, live configuration
 changes, or real-data collection without explicit human approval. Keep PRs small
 and reviewable, and finish by reporting modified files, exact test commands and
 results, security implications, manual actions, commit SHA, and PR URL.
+
+## Independence & Naming Guardrail
+
+`root` (always lowercase) and `root/archive` are strictly independent, unofficial,
+student-led projects with zero university affiliation or endorsement; see
+`docs/legal/root-archive-independence-statement.md`. Do not mention the
+university's name, abbreviations, logos, or email domains in `README.md`, public
+UI copy, OG/social assets, or marketing/overview text unless strictly required
+for technical auth/eligibility configuration or explicit legal disclaimers.
