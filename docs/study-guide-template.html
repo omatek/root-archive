@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Course Title — root/archive</title>
+  <meta name="description" content="An independent root/archive study guide for Course Title, covering Scope.">
+  <meta name="theme-color" content="#262229">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="preload" href="/assets/fonts/barlow-semi-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css?v=ux-2">
+  <link rel="stylesheet" href="/guide.css?v=guide-1">
+</head>
+<body class="guide-page">
+  <a class="skip-link" href="#mainContent">Skip to content</a>
+
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="wordmark" href="/" data-guide-home aria-label="root/archive home">
+        <span class="wordmark-root">root</span><span class="wordmark-slash" aria-hidden="true">/</span><span class="wordmark-product">archive</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="/?course=0000000" data-guide-course>Course page</a>
+        <a href="/?view=about" data-guide-about>About root</a>
+        <a class="button button-light" href="#print" data-export-pdf>Export PDF <svg class="arrow-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.5"/></svg></a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="shell guide-shell" id="top">
+    <button type="button" class="button button-secondary toc-toggle" id="tocToggle" aria-expanded="false" aria-controls="tocDrawer">Contents</button>
+    <aside class="sidebar" id="tocDrawer" aria-label="Study guide navigation">
+      <div>
+        <div class="search-box">
+          <input type="search" id="guideSearch" class="search-input" placeholder="Filter topics, code…" aria-label="Filter study guide" autocomplete="off">
+          <button type="button" id="clearSearch" class="search-clear" aria-label="Clear filter">&times;</button>
+        </div>
+        <div id="searchStatus" class="search-status" aria-live="polite">Showing all 1 module</div>
+      </div>
+
+      <nav aria-label="Guide sections">
+        <div class="nav-section-label">Contents</div>
+        <ul class="nav-list" id="navList">
+          <li><a class="nav-link active" href="#module-1" aria-current="location"><span class="nav-num">01</span><span>Module Title (Wk 1)</span></a></li>
+        </ul>
+      </nav>
+
+      <div class="sidebar-actions">
+        <button type="button" class="button button-secondary" id="toggleAllDetails" aria-expanded="false">Expand all recall answers</button>
+        <a class="text-button" href="#print" data-export-pdf>Download / print PDF</a>
+      </div>
+    </aside>
+
+    <main class="main-wrap" id="mainContent" tabindex="-1">
+      <div class="print-masthead">
+        <div class="print-masthead-left">
+          <span class="footer-root">root</span><span class="footer-slash">/</span><span class="footer-archive">archive</span>
+        </div>
+        <div class="print-masthead-right">Study guide &bull; Weeks 1&ndash;6</div>
+      </div>
+
+      <a class="back-link" href="/?course=0000000" data-guide-course>&larr; Back to course page</a>
+
+      <section class="editorial-cover" aria-label="Study guide overview">
+        <div class="cover-split">
+          <div class="cover-primary">
+            <p class="eyebrow">0000000 &bull; Study guide &bull; Weeks 1&ndash;6</p>
+            <h1>Course Title</h1>
+            <p class="cover-subtitle">Midterm study guide — concise subtitle describing scope.</p>
+            <p class="cover-desc">Summarize the core modules, worked traces, diagrams, and code walkthroughs covered in this guide.</p>
+          </div>
+          <aside class="publisher-note">
+            <strong>Open to everyone.</strong>
+            Built by students, for the next student.
+          </aside>
+        </div>
+      </section>
+
+      <section class="module-section" id="module-1">
+        <div class="module-header">
+          <div>
+            <span class="module-kicker">Module 01 &bull; Topic Area</span>
+            <h2>Core Concepts &amp; Architecture</h2>
+          </div>
+          <span class="week-pill">Week 1 &bull; Foundations</span>
+        </div>
+
+        <h3>1.1 Concept Comparison</h3>
+        <div class="grid-2">
+          <div class="info-card">
+            <div class="info-card-title">Primary Concept</div>
+            <p>Explain the definition, boundaries, and typical exam framing clearly using <code>--paper</code> unified cards (do not add legacy color modifiers).</p>
+          </div>
+          <div class="info-card">
+            <div class="info-card-title">Contrasting Concept</div>
+            <p>Highlight the distinction from adjacent topics and common misconceptions.</p>
+          </div>
+        </div>
+
+        <h3>1.2 Formula &amp; Worked Trace</h3>
+        <div class="formula-card">
+          <div class="formula-label">Core Metric Formula</div>
+          <div class="formula-math">Score = (2 &times; Precision &times; Recall) / (Precision + Recall)</div>
+          <p>Define every variable and state edge cases (such as zero denominators or class imbalance).</p>
+        </div>
+
+        <div class="worked-box">
+          <span class="worked-badge">Worked Trace &bull; Step-by-Step</span>
+          <p>Walk through concrete numbers step by step so students can verify intermediate values by hand.</p>
+        </div>
+
+        <h3>1.3 Summary Table</h3>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Comparison table">
+          <table>
+            <thead>
+              <tr>
+                <th>Criterion</th>
+                <th>Approach A</th>
+                <th>Approach B</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Deterministic</strong></td>
+                <td><span class="tag-yes">Yes</span> Always converges</td>
+                <td><span class="tag-no">No</span> Depends on seed</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>1.4 Conceptual Diagram</h3>
+        <div class="svg-card">
+          <div class="svg-caption">
+            <span class="svg-title">Figure 1.1 &mdash; System Flow Overview</span>
+          </div>
+          <div class="svg-scroll" tabindex="0" role="region" aria-label="Scrollable diagram">
+            <svg viewBox="0 0 880 180" width="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Placeholder two-stage flow diagram from Input to Output">
+              <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#262229"/>
+                </marker>
+              </defs>
+              <rect x="40" y="40" width="280" height="100" rx="2" fill="#f7f8f2" stroke="#262229" stroke-width="1.5"/>
+              <text x="180" y="84" text-anchor="middle" font-family="Barlow, sans-serif" font-size="18" font-weight="700" fill="#262229">Stage 1: Input</text>
+              <text x="180" y="108" text-anchor="middle" font-family="Atkinson, sans-serif" font-size="14" fill="#51574e">Normalized observations</text>
+              <line x1="320" y1="90" x2="550" y2="90" stroke="#262229" stroke-width="1.5" marker-end="url(#arrow)"/>
+              <rect x="560" y="40" width="280" height="100" rx="2" fill="#f7f8f2" stroke="#982f22" stroke-width="1.5"/>
+              <text x="700" y="84" text-anchor="middle" font-family="Barlow, sans-serif" font-size="18" font-weight="700" fill="#262229">Stage 2: Output</text>
+              <text x="700" y="108" text-anchor="middle" font-family="Atkinson, sans-serif" font-size="14" fill="#51574e">Evaluated decision</text>
+            </svg>
+          </div>
+        </div>
+
+        <h3>1.5 Code Walkthrough</h3>
+        <div class="code-step">
+          <div class="code-step-header">
+            <span>Step 1 &mdash; Load &amp; Inspect</span>
+            <span class="code-step-badge">Python 3</span>
+          </div>
+          <pre class="code-block" tabindex="0"><span class="kw">import</span> pandas <span class="kw">as</span> pd
+
+df = pd.<span class="fn">read_csv</span>(<span class="st">"dataset.csv"</span>)
+<span class="fn">print</span>(df.shape)  <span class="cm"># rows, columns</span></pre>
+          <div class="code-explain">
+            <ul>
+              <li>Always verify feature count and missing-value encodings before splitting data.</li>
+            </ul>
+          </div>
+        </div>
+
+        <pre class="terminal-out" tabindex="0">Shape: (150, 5)</pre>
+
+        <div class="supplement-panel">
+          <div class="slot-header">
+            <span class="slot-id-badge">WEEK 1 &bull; SUPPLEMENTARY NOTE</span>
+            <span class="slot-status">Scope note</span>
+          </div>
+          <h4>Additional Practice Context</h4>
+          <ul>
+            <li><strong>Reference scope:</strong> Clarify optional readings or excluded topics.</li>
+          </ul>
+          <div class="slot-merge-note">
+            <strong>Takeaway:</strong> Concise boundary reminder for exam preparation.
+          </div>
+        </div>
+
+        <div class="recall-section">
+          <div class="recall-banner">Active Recall Checkpoints &mdash; Module 1</div>
+          <details class="recall-card">
+            <summary>Q1.1: Replace with a targeted conceptual or calculation check?</summary>
+            <div class="recall-answer">
+              Provide a concise, self-contained explanation or derivation that prints cleanly when expanded.
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer" id="about-archive">
+    <div class="shell footer-inner">
+      <div class="footer-signature"><img src="/assets/brand/archive.svg" width="47" height="34" alt=""><div><strong>A project by root.</strong><br>Independent. Student-built. Not an official university service.</div></div>
+      <nav class="footer-links" aria-label="Footer"><a href="/" data-guide-home>Course directory</a><a href="/?course=0000000" data-guide-course>Course page</a><a href="/?view=about" data-guide-about>About root</a><a href="/policies/privacy-notice.html">Privacy Notice</a><a href="/policies/terms-of-use.html">Terms of Use</a><a href="/policies/content-and-copyright-policy.html">Content and Copyright Policy</a><a href="/policies/takedown-and-dispute-procedure.html">Takedown and Dispute Procedure</a><a href="/policies/contributor-declaration.html">Contributor Declaration</a><a href="/policies/independence-statement.html">Independence and Non-Affiliation Statement</a><a href="mailto:privacy@rootamman.com">Privacy &amp; content requests</a><a href="https://github.com/omatek/root-archive">Source on GitHub</a></nav>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const searchInput = document.getElementById("guideSearch");
+      const clearBtn = document.getElementById("clearSearch");
+      const searchStatus = document.getElementById("searchStatus");
+      const sections = Array.from(document.querySelectorAll(".module-section"));
+      const navLinks = Array.from(document.querySelectorAll(".nav-link"));
+      const toggleBtn = document.getElementById("toggleAllDetails");
+      const tocToggle = document.getElementById("tocToggle");
+      const tocDrawer = document.getElementById("tocDrawer");
+      const exportLinks = Array.from(document.querySelectorAll("a[data-export-pdf]"));
+      const allLabel = "Showing all " + sections.length + " module" + (sections.length === 1 ? "" : "s");
+
+      // 1. Live Keyword Filter
+      function filterGuide() {
+        const query = searchInput.value.trim().toLowerCase();
+        clearBtn.style.display = query.length > 0 ? "block" : "none";
+
+        if (!query) {
+          sections.forEach(sec => sec.classList.remove("hidden-by-search"));
+          searchStatus.textContent = allLabel;
+          return;
+        }
+
+        let visibleCount = 0;
+        sections.forEach(sec => {
+          const textContent = sec.textContent.toLowerCase();
+          if (textContent.includes(query)) {
+            sec.classList.remove("hidden-by-search");
+            visibleCount++;
+          } else {
+            sec.classList.add("hidden-by-search");
+          }
+        });
+
+        searchStatus.textContent = visibleCount === 0
+          ? 'No modules matched "' + query + '"'
+          : "Matched " + visibleCount + " of " + sections.length + " modules";
+      }
+
+      searchInput.addEventListener("input", filterGuide);
+      clearBtn.addEventListener("click", function () {
+        searchInput.value = "";
+        filterGuide();
+        searchInput.focus();
+      });
+
+      // 2. Active Scroll-Spy Highlighting with aria-current
+      const observer = new IntersectionObserver(
+        entries => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) {
+              const id = entry.target.getAttribute("id");
+              navLinks.forEach(link => {
+                const isActive = link.getAttribute("href") === "#" + id;
+                link.classList.toggle("active", isActive);
+                if (isActive) {
+                  link.setAttribute("aria-current", "location");
+                } else {
+                  link.removeAttribute("aria-current");
+                }
+              });
+            }
+          });
+        },
+        { rootMargin: "-8% 0px -75% 0px", threshold: 0 }
+      );
+
+      sections.forEach(sec => observer.observe(sec));
+
+      // 3. Mobile Table-of-Contents Drawer
+      function setDrawerOpen(open) {
+        if (!tocDrawer || !tocToggle) return;
+        tocDrawer.classList.toggle("is-open", open);
+        tocToggle.setAttribute("aria-expanded", open ? "true" : "false");
+        tocToggle.textContent = open ? "Close" : "Contents";
+      }
+
+      if (tocToggle && tocDrawer) {
+        tocToggle.addEventListener("click", function () {
+          setDrawerOpen(!tocDrawer.classList.contains("is-open"));
+        });
+        navLinks.forEach(link => {
+          link.addEventListener("click", function () {
+            if (window.matchMedia("(max-width: 900px)").matches) {
+              setDrawerOpen(false);
+            }
+          });
+        });
+        document.addEventListener("keydown", function (event) {
+          if (event.key === "Escape" && tocDrawer.classList.contains("is-open")) {
+            setDrawerOpen(false);
+            tocToggle.focus();
+          }
+        });
+      }
+
+      // 4. Expand / Collapse All Recall Checkpoints
+      let allExpanded = false;
+      toggleBtn.addEventListener("click", function () {
+        allExpanded = !allExpanded;
+        document.querySelectorAll("details.recall-card").forEach(d => {
+          d.open = allExpanded;
+        });
+        toggleBtn.setAttribute("aria-expanded", allExpanded ? "true" : "false");
+        toggleBtn.textContent = allExpanded ? "Collapse all recall answers" : "Expand all recall answers";
+      });
+
+      // 5. Hosted PDF Download vs. Offline Synchronous Print Snapshot
+      let priorOpenStates = [];
+      function openAllRecallForPrint() {
+        const cards = Array.from(document.querySelectorAll("details.recall-card"));
+        priorOpenStates = cards.map(d => d.hasAttribute("open"));
+        cards.forEach(d => {
+          d.setAttribute("open", "");
+          d.open = true;
+        });
+        void document.body.offsetHeight;
+      }
+
+      function restoreRecallAfterPrint() {
+        if (!priorOpenStates.length) return;
+        const cards = Array.from(document.querySelectorAll("details.recall-card"));
+        cards.forEach((d, idx) => {
+          if (!priorOpenStates[idx]) {
+            d.removeAttribute("open");
+            d.open = false;
+          }
+        });
+        priorOpenStates = [];
+      }
+
+      exportLinks.forEach(link => {
+        link.addEventListener("click", function (event) {
+          if (link.getAttribute("data-hosted-pdf") === "1") {
+            return;
+          }
+          event.preventDefault();
+          openAllRecallForPrint();
+          window.print();
+        });
+      });
+
+      window.addEventListener("beforeprint", openAllRecallForPrint);
+      window.addEventListener("afterprint", restoreRecallAfterPrint);
+    })();
+  </script>
+</body>
+</html>

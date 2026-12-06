@@ -1205,7 +1205,7 @@ test('study guides validate strict HTML/PDF constraints, require admin auth, rew
   const expectedHash=createHash('sha256').update(guideScript).digest('base64');
   assert.equal(
     viewRes.headers.get('Content-Security-Policy'),
-    `default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${expectedHash}'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'`
+    `default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'sha256-${expectedHash}'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'`
   );
   const renderedHtml=await viewRes.text();
   assert.match(renderedHtml,new RegExp(`href="${publicOrigin}/download/${id}"`));
@@ -1702,4 +1702,96 @@ test('single-artifact study guide revisions copy forward unchanged artifacts, pr
   }));
   assert.equal(removed.guide.status,'removed');
   assert.equal((await bucket.list()).objects.length,0);
+});
+
+test('external-CSS and legacy inline-CSS study guides both validate and serve cleanly while external stylesheet URLs are rejected', async () => {
+  const externalCssGuideHtml = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>External CSS Guide — root/archive</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="preload" href="/assets/fonts/barlow-semi-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css?v=ux-2">
+  <link rel="stylesheet" href="/guide.css?v=guide-1">
+</head>
+<body class="guide-page">
+  <header>
+    <a data-guide-home href="/">root/archive</a>
+    <a data-guide-course href="/?course=0403272">Course page</a>
+    <a data-guide-about href="/?view=about">About root</a>
+    <a data-export-pdf href="#print">Export PDF</a>
+  </header>
+  <main><h1>External CSS Guide</h1></main>
+  <script>${guideScript}</script>
+</body>
+</html>`;
+
+  for (const badLinkHtml of [
+    '<!doctype html><html><head><link rel="stylesheet" href="https://evil.invalid/x.css"></head><body></body></html>',
+    '<!doctype html><html><head><link rel="stylesheet" href="//evil.invalid/x.css"></head><body></body></html>',
+  ]) {
+    const res = await admin('/admin/api/study-guides', {
+      method: 'POST',
+      body: guideForm({slug: 'bad-ext-link-guide', html: new File([badLinkHtml], 'bad.html', {type: 'text/html'})}),
+    });
+    assert.equal(res.status, 400);
+  }
+
+  // (a) New external-CSS guide linking /styles.css and /guide.css validates, publishes, and serves expected headers & links.
+  const extCreate = await admin('/admin/api/study-guides', {
+    method: 'POST',
+    body: guideForm({
+      slug: 'external-css-guide',
+      create_only: 'true',
+      html: new File([externalCssGuideHtml], 'ext.html', {type: 'text/html'}),
+    }),
+  });
+  assert.equal(extCreate.status, 201, await extCreate.clone().text());
+  const extDraft = await extCreate.json();
+  const extPub = await read(await admin(`/admin/api/study-guides/${extDraft.guide.id}/publish`, {
+    method: 'POST',
+    body: {record_version: extDraft.guide.record_version, revision_id: extDraft.guide.current_revision_id},
+  }));
+  assert.equal(extPub.guide.status, 'published');
+
+  const extRes = await dispatch(new Request(`${studentOrigin}/guides/external-css-guide`));
+  assert.equal(extRes.status, 200);
+  const expectedHash = createHash('sha256').update(guideScript).digest('base64');
+  assert.equal(
+    extRes.headers.get('Content-Security-Policy'),
+    `default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'sha256-${expectedHash}'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'`
+  );
+  const extBody = await extRes.text();
+  assert.match(extBody, /<link rel="stylesheet" href="\/styles\.css\?v=ux-2">/);
+  assert.match(extBody, /<link rel="stylesheet" href="\/guide\.css\?v=guide-1">/);
+  assert.match(extBody, new RegExp(`href="${publicOrigin}/download/${extDraft.guide.id}"`));
+  assert.match(extBody, /data-hosted-pdf="1"/);
+
+  // (b) Legacy inline-<style> guide still validates, publishes, and serves under style-src 'self' 'unsafe-inline'.
+  const legCreate = await admin('/admin/api/study-guides', {
+    method: 'POST',
+    body: guideForm({slug: 'legacy-inline-guide', create_only: 'true'}),
+  });
+  assert.equal(legCreate.status, 201, await legCreate.clone().text());
+  const legDraft = await legCreate.json();
+  await read(await admin(`/admin/api/study-guides/${legDraft.guide.id}/publish`, {
+    method: 'POST',
+    body: {record_version: legDraft.guide.record_version, revision_id: legDraft.guide.current_revision_id},
+  }));
+  const legRes = await dispatch(new Request(`${studentOrigin}/guides/legacy-inline-guide`));
+  assert.equal(legRes.status, 200);
+  assert.match(legRes.headers.get('Content-Security-Policy'), /style-src 'self' 'unsafe-inline'/);
+  assert.match(await legRes.text(), /<style>@font-face/);
+
+  // Clean up test guides so R2 stays tidy.
+  await read(await admin(`/admin/api/study-guides/${extDraft.guide.id}/remove`, {
+    method: 'POST', body: {record_version: extPub.guide.record_version, reason: 'Cleanup'},
+  }));
+  const legDetail = await read(await admin(`/admin/api/study-guides/${legDraft.guide.id}`));
+  await read(await admin(`/admin/api/study-guides/${legDraft.guide.id}/remove`, {
+    method: 'POST', body: {record_version: legDetail.guide.record_version, reason: 'Cleanup'},
+  }));
+  assert.equal((await bucket.list()).objects.length, 0);
 });

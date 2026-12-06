@@ -164,7 +164,7 @@ export async function serveStudyGuide(request: Request, env: ModerationEnv, slug
   const stillLive = await statement(env, "SELECT id FROM study_guides WHERE id=? AND status='published' AND published_revision_id=?", live.id, live.published_revision_id).first();
   if (!stillLive) return studyGuideNotFound();
   const scriptSrc = live.script_sha256 ? `'sha256-${live.script_sha256}'` : "'none'";
-  const csp = `default-src 'none'; style-src 'unsafe-inline'; script-src ${scriptSrc}; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'`;
+  const csp = `default-src 'none'; style-src 'self' 'unsafe-inline'; script-src ${scriptSrc}; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'`;
   const headers = privateHeaders({
     'Content-Type': 'text/html; charset=utf-8',
     'Content-Security-Policy': csp,
