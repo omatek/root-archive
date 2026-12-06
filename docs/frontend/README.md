@@ -1,17 +1,9 @@
 # Frontend overhaul
 
-Current directory pagination, mobile tracks and contributor wording are documented
-in [post-launch UX refinements](post-launch-ux.md).
-
-The current authentication, resource taxonomy and materials filter are documented
-in [frontend polish](polish.md). Historical verification below records PR #23.
-
-This change replaces the terminal-style, accordion catalog with a mineral-green
-directory and dedicated course destinations. It is based on `ab6f1d6` (the merge
-of moderation PR #22). Neither public catalog, Worker runtime code, storage
-behavior nor submission/moderation workflows are changed. The focused
-[PR #23 finalization](pr-23-finalization.md) fixes three navigation defects and
-updates source configuration for the custom domains; it does not deploy them.
+This change replaced the terminal-style, accordion catalog with a mineral-green
+directory and dedicated course destinations (based on `ab6f1d6`, with subsequent
+post-launch refinements, polish, and PR #23 navigation/domain finalization
+records preserved in git history).
 
 ## Navigation and architecture
 
@@ -45,15 +37,15 @@ the current course. No credentials or draft fields enter history or web storage.
 The directory retains all 127 real courses, including empty courses. Resource
 counts come from normalized published resources (currently loaded from the empty
 `resources.json`). “Only courses with materials” is off by default and filters
-that normalized data. Materials are grouped by the five supported types; a type filter appears only
+that normalized data. Materials are grouped by supported types; a type filter appears only
 for collections of at least 12 resources spanning multiple types. Public HTTPS
 resource links open directly, without sign-in. Runtime invalid catalogs fail
 closed with a retry state rather than displaying inaccurate counts or unsafe URLs.
 
 ## Identity and assets
 
-The supplied `assets/brand/source.svg` is preserved unchanged. All six standalone
-variants reuse its exact hash path and underscore rectangle, with common framing.
+The supplied `assets-src/brand-source.svg` is preserved unchanged outside the Pages deploy root. All six standalone
+variants in `site/assets/brand/` reuse its exact hash path and underscore rectangle, with common framing.
 The favicon uses that same geometry in a square. These assets have no font or
 external-reference dependencies. Only root/archive colors are used in this UI;
 the remaining family variants are reusable assets, not track UI palettes.
@@ -103,10 +95,9 @@ while awaiting review; the redesign does not alter R2 access or publication gate
 
 ## Local verification
 
-The table below records the original overhaul verification. Navigation/domain
-follow-up commands, counts and live-service limits are in the
-[finalization verification](pr-23-finalization.md#validation); the subsequent
-social-card verification is in [asset provenance](../../site/assets/README.md#social-sharing).
+The table below records the original overhaul verification (follow-up
+verification records are preserved in git history, and the subsequent
+social-card verification is in [asset provenance](../../site/assets/README.md#social-sharing)).
 
 Environment: Node 24.22.1, Python 3.12.14, headless system Chromium. Every browser
 test blocks external network access and explicitly mocks GIS, Turnstile, Worker
@@ -155,28 +146,6 @@ npm run test:frontend
 
 The ordinary CI workflow now runs these browser checks with read-only permissions
 and no secrets. It does not change the App-bound publication gate.
-
-## Review screenshots
-
-These screenshots use the **real empty catalog**. The contribution screenshots
-explicitly label simulated sign-in/security controls. The original frontend's
-external Tailwind/font CDNs were unavailable in this environment, so a reliable
-styled before screenshot is not included.
-
-| Desktop directory | Mobile directory |
-| --- | --- |
-| ![Desktop directory](screenshots/directory-desktop.png) | ![Mobile directory](screenshots/directory-mobile.png) |
-
-| Desktop course | Mobile course |
-| --- | --- |
-| ![Desktop course](screenshots/course-desktop.png) | ![Mobile course](screenshots/course-mobile.png) |
-
-| Contribution (simulated services) | Mobile contribution (simulated services) |
-| --- | --- |
-| ![Contribution dialog](screenshots/contribution-desktop-simulated.png) | ![Mobile contribution dialog](screenshots/contribution-mobile-simulated.png) |
-
-[320px directory](screenshots/directory-small-mobile.png) ·
-[About root](screenshots/about-desktop.png)
 
 ## Remaining manual checks and release
 

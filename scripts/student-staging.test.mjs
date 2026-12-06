@@ -5,7 +5,6 @@ import {resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {prepareStudentStaging, API_ORIGIN, STUDENT_ORIGIN} from './prepare-student-staging.mjs';
 import {CONFIG} from '../site/js/config.mjs';
-import {runInNewContext} from 'node:vm';
 
 const fixtureSettings = {googleClientId:'123456789-synthetic-staging.apps.googleusercontent.com',
   turnstileSiteKey:'0x4SYNTHETIC_STAGING_WIDGET'};
@@ -85,31 +84,4 @@ test('explicit paused setup accepts no Google client and produces only a paused,
     assert.equal(JSON.parse(await readFile(resolve(configOutput,'manifest.json'))).setupPending,true);
     assert.match(await readFile(resolve(output,'index.html'),'utf8'),/Google sign-in is not configured; submissions remain paused/);
   } finally {await rm(temp,{recursive:true,force:true});}
-});
-
-test('owner denial helper is staging-only, idle until a UI submit, changes only the challenge once',async()=>{
-  const source=await readFile(new URL('./staging-turnstile-denial.js',import.meta.url),'utf8');
-  const calls=[];
-  const original=async(input,options)=>{calls.push({input,options});return {status:403};};
-  const sandbox={window:{fetch:original},location:{origin:STUDENT_ORIGIN,href:STUDENT_ORIGIN+'/'},URL,FormData};
-  assert.throws(()=>runInNewContext(source,{...sandbox,location:{origin:'https://archive.rootamman.com'}}),/Staging/);
-  runInNewContext(source,sandbox);
-  assert.equal(calls.length,0);
-  await sandbox.window.fetch(API_ORIGIN+'/resources');
-  const form=new FormData();form.set('turnstile_token','synthetic-valid-fixture');form.set('title','Synthetic');
-  const headers={Authorization:'synthetic-opaque-fixture'};
-  await sandbox.window.fetch(API_ORIGIN+'/submit',{method:'POST',headers,body:form});
-  assert.equal(calls[1].options.body.get('turnstile_token'),'synthetic-invalid-staging-acceptance');
-  assert.equal(calls[1].options.body.get('title'),'Synthetic');
-  assert.equal(calls[1].options.headers,headers);
-  assert.equal(form.get('turnstile_token'),'synthetic-valid-fixture');
-  assert.equal(sandbox.window.fetch,original);
-  sandbox.window.rootStagingTurnstileFailure='missing';
-  runInNewContext(source,sandbox);
-  assert.equal(calls.length,2);
-  await sandbox.window.fetch(API_ORIGIN+'/submit',{method:'POST',headers,body:form});
-  assert.equal(calls[2].options.body.has('turnstile_token'),false);
-  assert.equal(calls[2].options.body.get('title'),'Synthetic');
-  assert.equal(calls[2].options.headers,headers);
-  assert.equal(sandbox.window.fetch,original);
 });

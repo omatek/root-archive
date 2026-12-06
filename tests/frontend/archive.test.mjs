@@ -981,7 +981,6 @@ test('capture review screenshots with the real empty catalog and supplied SVG va
   }
   await p.setViewportSize({ width: 1440, height: 1000 }); await s.goto('/?view=about');
   await p.screenshot({ path: resolve(dir,'about-desktop.png'), fullPage: true });
-  await p.goto(origin + '/assets/brand/source.svg'); await p.screenshot({ path: resolve(dir,'brand-source.png') });
   await s.close();
 });
 

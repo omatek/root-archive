@@ -7,13 +7,6 @@
       "source": "cloudflare/skills",
       "sourceType": "github"
     },
-    "turnstile-spin": {
-      "commit": "47dfc2ce969bf62acf8bc231198ade4bb02712e0",
-      "computedHash": "2ec8b83caaba227444d0247df7b119a1beebff034472e1aebb511b28659d5adb",
-      "skillPath": "skills/turnstile-spin/SKILL.md",
-      "source": "cloudflare/skills",
-      "sourceType": "github"
-    },
     "workers-best-practices": {
       "commit": "47dfc2ce969bf62acf8bc231198ade4bb02712e0",
       "computedHash": "7f941bbc549454872a4c7c261bf75a1ef7aaa69666bc85cec91e97cf40c11cc6",
