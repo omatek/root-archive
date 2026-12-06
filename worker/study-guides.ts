@@ -1,4 +1,4 @@
-import {WorkerHttpError, parseMultipartWithByteLimit} from './worker';
+import {WorkerHttpError, parseMultipartWithByteLimit} from './shared';
 import {exactOrigin} from './moderation-auth';
 import {
   MAX_GUIDE_HTML_BYTES, MAX_GUIDE_PDF_BYTES, SHA256_BASE64,

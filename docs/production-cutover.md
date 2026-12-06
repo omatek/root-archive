@@ -1,5 +1,10 @@
 # PR #26 production cutover preparation
 
+> **Historical record.** The legacy GitHub-PR Worker source and the generated
+> `legacy-paused.json` configuration were retired from the repository after the
+> cutover; `scripts/prepare-production.mjs` now emits only the moderation phases.
+> References to them below describe the one-time cutover as executed.
+
 Prepared from PR #26 HEAD **906f37ec71fd4663f7a2d27acd728cae251d4efe**, which
 includes merged PR #28. This is a preparation record, not deployment authority.
 No merge, deployment, routing/configuration mutation, live submission, migration,
@@ -35,7 +40,7 @@ PR #28 added locally verified permission receipts and policy integration; its
 schema 0003 is **not remotely applied**. No staging campaign needs repeating.
 
 Prepared here: separate production Wrangler template, local-only release
-generator, staged routing configurations, legacy pause configuration, all four
+generator, staged routing configurations, all four
 migration hashes, blocked-policy Pages build guard, and explicit contributor
 mode. Production mode keeps signed Google verification, verified email/exact
 student domain, exact-origin CORS, Turnstile, declaration/version, private
@@ -119,7 +124,7 @@ node scripts/prepare-production.mjs production/release.json --pages
 ```
 
 Outputs under ignored `worker/.wrangler/production/`: `moderation-unrouted.json`,
-`moderation-admin.json`, `moderation-cutover.json`, `legacy-paused.json`, and a
+`moderation-admin.json`, `moderation-cutover.json`, and a
 manifest with ordered migration SHA-256 hashes. Optional Pages output is
 `dist/production`. All generated backend phases keep submissions false.
 The Pages option rejects missing approvals, remaining draft/blocker wording,

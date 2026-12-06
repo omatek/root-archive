@@ -39,7 +39,7 @@ entry. Scheduled cleanup is absent. The dotted publication path is planned.
 | Service | Purpose/component | Permissions and data | Dependency, limitations and cost factors |
 | --- | --- | --- | --- |
 | Pages/CDN | `site/`, JSON and UI | Public reads; deployment privileges separate | Static cache/distribution; live configuration unverified; traffic/build limits |
-| Workers | `worker/worker.ts` | Student-token/Turnstile checks; backend secrets; bounded uploads | Edge execution, memory/CPU/body limits, upstream timeouts; request/CPU pricing |
+| Workers | `worker/moderation.ts`, `worker/shared.ts` | Student-token/Turnstile checks; backend secrets; bounded uploads | Edge execution, memory/CPU/body limits, upstream timeouts; request/CPU pricing |
 | R2 | `BUCKET` binding | Backend writes/deletes; public-read files | Storage/object-operation costs; deletion/reconciliation absent; live policy unverified |
 | Google GIS/JWKS | Browser sign-in and Worker key verification | Public client ID, transient ID token | External identity availability and OAuth-origin settings |
 | Turnstile | Browser challenge and Worker verification | Public site key, secret server key, client IP sent for verification | Third-party availability and configured hostnames |

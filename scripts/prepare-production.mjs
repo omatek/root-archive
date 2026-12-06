@@ -65,7 +65,7 @@ export async function prepareProduction(settings, {pages = false,
   backend.d1_databases[0].migrations_dir = resolve(root, 'worker/migrations');
   backend.vars.ACCESS_AUD = accessAud;
   backend.vars.GOOGLE_CLIENT_ID = googleClientId;
-  // Never copy production secret values from staging or the legacy Worker.
+  // Never copy production secret values from staging or any retired Worker.
   const adminRoute = {pattern:'moderation.rootamman.com', custom_domain:true, zone_id:'fc80d6a45a703d0fe4d1876f1380870f'};
   const publicRoute = {...adminRoute, pattern:'api.rootamman.com'};
   const guidesRoute = {pattern:'archive.rootamman.com/guides/*', zone_id:'fc80d6a45a703d0fe4d1876f1380870f'};
@@ -74,13 +74,6 @@ export async function prepareProduction(settings, {pages = false,
     ['moderation-cutover.json', [adminRoute, publicRoute, guidesRoute]]]) {
     await writeFile(resolve(configOutput, filename), JSON.stringify({...backend, routes}, null, 2) + '\n');
   }
-  const legacy = await jsonc(resolve(root, 'worker/wrangler.jsonc'));
-  legacy.main = resolve(root, 'worker/worker.ts');
-  legacy.vars.LEGACY_SUBMISSIONS_ENABLED = 'false';
-  legacy.vars.CLEANUP_MODE = 'off';
-  legacy.workers_dev = false; legacy.preview_urls = false;
-  legacy.triggers = {crons:[]};
-  await writeFile(resolve(configOutput, 'legacy-paused.json'), JSON.stringify(legacy, null, 2) + '\n');
   if (pages) {
     await rm(output, {recursive:true, force:true});
     await cp(resolve(root, 'site'), output, {recursive:true});
