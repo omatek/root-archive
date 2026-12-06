@@ -42,36 +42,73 @@ async function loadCourseIds() {
   return new Set(courses.map(c => c.id));
 }
 
-export async function inspectGuidePackage({htmlPath, pdfPath, course, slug, title, scope = '', semester = '', version = 'v1'}) {
-  if (!htmlPath || !pdfPath || !course || !slug || !title) {
-    throw new Error('Required options: --html PATH --pdf PATH --course CODE --slug SLUG --title TITLE');
+function cspPreview(scriptSha256) {
+  const scriptSrc = scriptSha256 ? `'sha256-${scriptSha256}'` : "'none'";
+  return `default-src 'none'; style-src 'unsafe-inline'; script-src ${scriptSrc}; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'`;
+}
+
+export async function inspectGuidePackage({
+  htmlPath,
+  pdfPath,
+  course,
+  slug,
+  title,
+  scope,
+  semester,
+  version = 'v1',
+  allowPartialArtifacts = false,
+}) {
+  if (!allowPartialArtifacts) {
+    if (!htmlPath || !pdfPath || !course || !slug || !title) {
+      throw new Error('Required options: --html PATH --pdf PATH --course CODE --slug SLUG --title TITLE');
+    }
+  } else if (!slug || (!htmlPath && !pdfPath)) {
+    throw new Error('Required options for upload: --slug SLUG and at least one of --html PATH or --pdf PATH');
   }
-  const courses = await loadCourseIds();
-  const courseId = cleanField(course, 'course', 6, 7);
-  if (!courses.has(courseId)) throw new Error(`Unknown course code: ${courseId}`);
+
   const validSlug = validateSlug(slug);
   if (!validSlug) throw new Error('Invalid --slug (expected 3–80 lowercase letters, digits, hyphens).');
   const validVersion = validateVersion(version);
   if (!validVersion) throw new Error('Invalid --version (expected e.g. v1 or v1.2).');
-  const validTitle = cleanField(title, 'title', 3, 120);
-  const validScope = cleanField(scope, 'scope', 0, 60);
-  const validSemester = cleanField(semester, 'semester', 0, 20);
+
+  let courseId = null;
+  if (course !== undefined) {
+    const courses = await loadCourseIds();
+    courseId = cleanField(course, 'course', 6, 7);
+    if (!courses.has(courseId)) throw new Error(`Unknown course code: ${courseId}`);
+  }
+  const validTitle = title !== undefined ? cleanField(title, 'title', 3, 120) : null;
+  const resolvedScope = allowPartialArtifacts ? scope : (scope ?? '');
+  const resolvedSemester = allowPartialArtifacts ? semester : (semester ?? '');
+  const validScope = resolvedScope !== undefined ? cleanField(resolvedScope, 'scope', 0, 60) : null;
+  const validSemester = resolvedSemester !== undefined ? cleanField(resolvedSemester, 'semester', 0, 20) : null;
   if (validSemester && validSemester.length < 4) throw new Error('Semester must be empty or 4–20 characters.');
 
   const [htmlBytes, pdfBytes] = await Promise.all([
-    readFile(resolve(htmlPath)),
-    readFile(resolve(pdfPath)),
+    htmlPath ? readFile(resolve(htmlPath)) : Promise.resolve(null),
+    pdfPath ? readFile(resolve(pdfPath)) : Promise.resolve(null),
   ]);
   const [htmlInfo, pdfInfo] = await Promise.all([
-    validateStudyGuideHtml(htmlBytes),
-    validateStudyGuidePdf(pdfBytes),
+    htmlBytes ? validateStudyGuideHtml(htmlBytes) : Promise.resolve(null),
+    pdfBytes ? validateStudyGuidePdf(pdfBytes) : Promise.resolve(null),
   ]);
-  const scriptSrc = htmlInfo.scriptSha256 ? `'sha256-${htmlInfo.scriptSha256}'` : "'none'";
+
   return {
-    metadata: {course_id: courseId, slug: validSlug, title: validTitle, scope: validScope, semester: validSemester, version: validVersion},
-    html: {bytes: htmlBytes, size: htmlInfo.byteLength, sha256: htmlInfo.htmlSha256, md5: md5Hex(htmlBytes), script_sha256: htmlInfo.scriptSha256},
-    pdf: {bytes: pdfBytes, size: pdfInfo.byteLength, sha256: pdfInfo.pdfSha256, md5: md5Hex(pdfBytes)},
-    csp_preview: `default-src 'none'; style-src 'unsafe-inline'; script-src ${scriptSrc}; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'`,
+    metadata: {
+      course_id: courseId,
+      slug: validSlug,
+      title: validTitle,
+      scope: validScope,
+      semester: validSemester,
+      version: validVersion,
+    },
+    html: htmlBytes && htmlInfo
+      ? {bytes: htmlBytes, size: htmlInfo.byteLength, sha256: htmlInfo.htmlSha256, md5: md5Hex(htmlBytes), script_sha256: htmlInfo.scriptSha256}
+      : null,
+    pdf: pdfBytes && pdfInfo
+      ? {bytes: pdfBytes, size: pdfInfo.byteLength, sha256: pdfInfo.pdfSha256, md5: md5Hex(pdfBytes)}
+      : null,
+    csp_preview: htmlInfo ? cspPreview(htmlInfo.scriptSha256) : null,
   };
 }
 
@@ -145,11 +182,11 @@ async function cfR2Delete(cfg, key) {
   );
 }
 
-async function runUploadMode({pkg, origin, publish, token}) {
+export async function runUploadMode({pkg, origin, publish, token, fetchImpl = fetch}) {
   const adminOrigin = validateOrigin(origin);
   const authToken = token ?? await accessToken(adminOrigin);
   const request = async (route, {method = 'GET', body, headers = {}} = {}) => {
-    const res = await fetch(adminOrigin + route, {
+    const res = await fetchImpl(adminOrigin + route, {
       method, body, redirect: 'manual', signal: AbortSignal.timeout(120000),
       headers: {'Cf-Access-Token': authToken, Origin: adminOrigin, 'X-Requested-With': 'root-admin', Accept: 'application/json', ...headers},
     });
@@ -158,11 +195,69 @@ async function runUploadMode({pkg, origin, publish, token}) {
     return payload;
   };
   await request('/admin/api/session');
-  const form = new FormData();
-  for (const [k, v] of Object.entries(pkg.metadata)) form.set(k, v);
-  form.set('html', new File([pkg.html.bytes], `${pkg.metadata.slug}-${pkg.metadata.version}.html`, {type: 'text/html; charset=utf-8'}));
-  form.set('pdf', new File([pkg.pdf.bytes], `${pkg.metadata.slug}-${pkg.metadata.version}.pdf`, {type: 'application/pdf'}));
-  let result = await request('/admin/api/study-guides', {method: 'POST', body: form});
+
+  const listed = await request(`/admin/api/study-guides?search=${encodeURIComponent(pkg.metadata.slug)}`);
+  const existing = (listed.study_guides ?? []).find(g => g.slug === pkg.metadata.slug) ?? null;
+
+  let result;
+  if (!existing) {
+    if (!pkg.html || !pkg.pdf || !pkg.metadata.course_id || !pkg.metadata.title) {
+      throw new Error('Creating a new study guide requires --html, --pdf, --course, --slug, and --title.');
+    }
+    const form = new FormData();
+    form.set('create_only', 'true');
+    form.set('course_id', pkg.metadata.course_id);
+    form.set('slug', pkg.metadata.slug);
+    form.set('title', pkg.metadata.title);
+    form.set('scope', pkg.metadata.scope ?? '');
+    form.set('semester', pkg.metadata.semester ?? '');
+    form.set('version', pkg.metadata.version);
+    form.set('html', new File([pkg.html.bytes], `${pkg.metadata.slug}-${pkg.metadata.version}.html`, {type: 'text/html; charset=utf-8'}));
+    form.set('pdf', new File([pkg.pdf.bytes], `${pkg.metadata.slug}-${pkg.metadata.version}.pdf`, {type: 'application/pdf'}));
+    result = await request('/admin/api/study-guides', {method: 'POST', body: form});
+  } else {
+    if (existing.status === 'removed') {
+      throw new Error(`Study guide slug "${pkg.metadata.slug}" has been permanently removed.`);
+    }
+    let recordVersion = existing.record_version;
+    const nextMeta = {
+      course_id: pkg.metadata.course_id ?? existing.course_id,
+      title: pkg.metadata.title ?? existing.title,
+      scope: pkg.metadata.scope ?? existing.scope ?? '',
+      semester: pkg.metadata.semester ?? existing.semester ?? '',
+    };
+    const metaChanged =
+      nextMeta.course_id !== existing.course_id ||
+      nextMeta.title !== existing.title ||
+      nextMeta.scope !== (existing.scope ?? '') ||
+      nextMeta.semester !== (existing.semester ?? '');
+
+    if (metaChanged) {
+      result = await request(`/admin/api/study-guides/${existing.id}/metadata`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({record_version: recordVersion, ...nextMeta}),
+      });
+      recordVersion = result.guide.record_version;
+    }
+
+    if (pkg.html || pkg.pdf) {
+      const form = new FormData();
+      form.set('record_version', String(recordVersion));
+      form.set('version', pkg.metadata.version);
+      if (pkg.html) {
+        form.set('html', new File([pkg.html.bytes], `${pkg.metadata.slug}-${pkg.metadata.version}.html`, {type: 'text/html; charset=utf-8'}));
+      }
+      if (pkg.pdf) {
+        form.set('pdf', new File([pkg.pdf.bytes], `${pkg.metadata.slug}-${pkg.metadata.version}.pdf`, {type: 'application/pdf'}));
+      }
+      result = await request(`/admin/api/study-guides/${existing.id}/revisions`, {method: 'POST', body: form});
+      recordVersion = result.guide.record_version;
+    } else if (!result) {
+      result = await request(`/admin/api/study-guides/${existing.id}`);
+    }
+  }
+
   if (publish) {
     result = await request(`/admin/api/study-guides/${result.guide.id}/publish`, {
       method: 'POST',
@@ -178,23 +273,24 @@ async function runDirectUpload({pkg, envName, publish, actor = 'operator-cli'}) 
   const existing = (await cfD1Query(cfg, 'SELECT * FROM study_guides WHERE slug=?', [pkg.metadata.slug])).results?.[0] ?? null;
   if (existing?.status === 'removed') throw new Error(`Study guide slug "${pkg.metadata.slug}" has been permanently removed.`);
 
+  const expectedRecordVersion = existing ? existing.record_version : 1;
   const guideId = existing ? existing.id : randomUUID();
   const revisionId = randomUUID();
-  const intent = randomUUID();
-  const operation = randomUUID();
+  const intent = `intent:${revisionId}:${randomUUID()}`;
+  const operation = `upload:${revisionId}:${randomUUID()}`;
   const now = iso();
   const deadline = new Date(Date.now() + 3600000).toISOString();
   const htmlKey = `private/v1/guides/${guideId}/${revisionId}/guide.html`;
   const pdfKey = `private/v1/guides/${guideId}/${revisionId}/guide.pdf`;
 
   if (existing) {
-    const upd = await cfD1Query(cfg, `UPDATE study_guides SET updated_at=?,last_operation=? WHERE id=? AND record_version=? AND status IN ('draft','published','unpublished')`,
-      [now, intent, guideId, existing.record_version]);
+    const upd = await cfD1Query(cfg, `UPDATE study_guides SET last_operation=? WHERE id=? AND record_version=? AND status IN ('draft','published','unpublished')`,
+      [intent, guideId, expectedRecordVersion]);
     if ((upd.meta?.changes ?? 0) < 1) throw new Error('Study guide changed concurrently; reload and retry.');
   } else {
     await cfD1Query(cfg, `INSERT INTO study_guides(id,slug,course_id,title,scope,semester,version,status,created_at,updated_at,published_by,last_operation)
       VALUES(?,?,?,?,?,?,?,'draft',?,?,?,?)`,
-      [guideId, pkg.metadata.slug, pkg.metadata.course_id, pkg.metadata.title, pkg.metadata.scope, pkg.metadata.semester, pkg.metadata.version, now, now, actor, intent]);
+      [guideId, pkg.metadata.slug, pkg.metadata.course_id, pkg.metadata.title, pkg.metadata.scope ?? '', pkg.metadata.semester ?? '', pkg.metadata.version, now, now, actor, intent]);
   }
   await cfD1Query(cfg, `INSERT INTO study_guide_revisions(id,guide_id,version_label,html_object_key,html_size,html_sha256,script_sha256,
       pdf_object_key,pdf_size,pdf_sha256,status,created_at,created_by,upload_deadline)
@@ -206,22 +302,28 @@ async function runDirectUpload({pkg, envName, publish, actor = 'operator-cli'}) 
   try {
     htmlEtag = await cfR2Put(cfg, htmlKey, pkg.html.bytes, 'text/html; charset=utf-8', pkg.html.md5);
     pdfEtag = await cfR2Put(cfg, pdfKey, pkg.pdf.bytes, 'application/pdf', pkg.pdf.md5);
-    await cfD1Query(cfg, `UPDATE study_guide_revisions SET status='ready',html_etag=?,pdf_etag=? WHERE id=? AND status='uploading'
-      AND EXISTS(SELECT 1 FROM study_guides WHERE id=? AND last_operation=?)`, [htmlEtag, pdfEtag, revisionId, guideId, intent]);
-    await cfD1Query(cfg, `UPDATE study_guides SET course_id=?,title=?,scope=?,semester=?,
+    const finalizeNow = iso();
+    const upd = await cfD1Query(cfg, `UPDATE study_guides SET course_id=?,title=?,scope=?,semester=?,
         version=CASE WHEN status='draft' THEN ? ELSE version END,current_revision_id=?,
         record_version=record_version+1,updated_at=?,last_operation=?
-      WHERE id=? AND last_operation=?`,
-      [pkg.metadata.course_id, pkg.metadata.title, pkg.metadata.scope, pkg.metadata.semester,
-        pkg.metadata.version, revisionId, now, operation, guideId, intent]);
+      WHERE id=? AND record_version=? AND last_operation=? AND status IN ('draft','published','unpublished')`,
+      [pkg.metadata.course_id, pkg.metadata.title, pkg.metadata.scope ?? '', pkg.metadata.semester ?? '',
+        pkg.metadata.version, revisionId, finalizeNow, operation, guideId, expectedRecordVersion, intent]);
+    if ((upd.meta?.changes ?? 0) < 1) throw new Error('Study guide changed concurrently; reload and retry.');
+    await cfD1Query(cfg, `UPDATE study_guide_revisions SET status='ready',html_etag=?,pdf_etag=? WHERE id=? AND status='uploading'
+      AND EXISTS(SELECT 1 FROM study_guides WHERE id=? AND last_operation=?)`, [htmlEtag, pdfEtag, revisionId, guideId, operation]);
+    await cfD1Query(cfg, `UPDATE study_guide_revisions SET status='delete_pending',delete_after=?
+      WHERE guide_id=? AND id<>? AND id<>COALESCE((SELECT published_revision_id FROM study_guides WHERE id=?), '')
+      AND status='ready' AND EXISTS(SELECT 1 FROM study_guides WHERE id=? AND last_operation=?)`,
+      [finalizeNow, guideId, revisionId, guideId, guideId, operation]);
     await cfD1Query(cfg, `INSERT INTO study_guide_audit(guide_id,action,actor,created_at,reason,operation_id)
       SELECT id,'guide_uploaded',?,?,NULL,? FROM study_guides WHERE id=? AND last_operation=?`,
-      [actor, now, operation, guideId, operation]);
+      [actor, finalizeNow, operation, guideId, operation]);
   } catch (err) {
-    const abandonNow = iso(), abandonOp = randomUUID();
+    const abandonNow = iso(), abandonOp = `abandon:${revisionId}:${randomUUID()}`;
     await Promise.allSettled([cfR2Delete(cfg, htmlKey), cfR2Delete(cfg, pdfKey)]);
     await cfD1Query(cfg, `UPDATE study_guide_revisions SET status='delete_pending',delete_after=? WHERE id=?`, [abandonNow, revisionId]).catch(() => {});
-    await cfD1Query(cfg, `UPDATE study_guides SET updated_at=?,last_operation=? WHERE id=? AND last_operation=?`, [abandonNow, abandonOp, guideId, intent]).catch(() => {});
+    await cfD1Query(cfg, `UPDATE study_guides SET last_operation=? WHERE id=? AND last_operation=?`, [abandonOp, guideId, intent]).catch(() => {});
     await cfD1Query(cfg, `INSERT INTO study_guide_audit(guide_id,action,actor,created_at,reason,operation_id)
       SELECT id,'guide_upload_abandoned',?,?,'Upload failed cleanly',? FROM study_guides WHERE id=? AND last_operation=?`,
       [actor, abandonNow, abandonOp, guideId, abandonOp]).catch(() => {});
@@ -230,7 +332,7 @@ async function runDirectUpload({pkg, envName, publish, actor = 'operator-cli'}) 
 
   let latest = (await cfD1Query(cfg, 'SELECT * FROM study_guides WHERE id=?', [guideId])).results[0];
   if (publish) {
-    const pubNow = iso(), pubOp = randomUUID();
+    const pubNow = iso(), pubOp = `publish:${revisionId}:${randomUUID()}`;
     const isUpdate = latest.status === 'published' || latest.published_revision_id !== null;
     await cfD1Query(cfg, `UPDATE study_guides SET status='published',version=?,published_revision_id=?,record_version=record_version+1,
         published_at=COALESCE(published_at,?),updated_at=?,published_by=?,reason=NULL,last_operation=?
@@ -266,7 +368,7 @@ async function runDirectRemove({envName, guideId, reason, actor = 'operator-cli'
   if (!current) throw new Error(`Study guide ${guideId} not found.`);
   if (current.status === 'removed') throw new Error(`Study guide ${guideId} is already removed.`);
 
-  const now = iso(), op = randomUUID();
+  const now = iso(), op = `remove:${randomUUID()}`;
   const revs = (await cfD1Query(cfg, `SELECT id,html_object_key,pdf_object_key FROM study_guide_revisions WHERE guide_id=? AND status<>'deleted'`, [guideId])).results ?? [];
   const upd = await cfD1Query(cfg, `UPDATE study_guides SET status='removed',title='Removed material',scope='',semester='',
       current_revision_id=NULL,published_revision_id=NULL,record_version=record_version+1,updated_at=?,reason=?,last_operation=?
@@ -294,8 +396,8 @@ async function main(argv = process.argv.slice(2)) {
       course: {type: 'string'},
       slug: {type: 'string'},
       title: {type: 'string'},
-      scope: {type: 'string', default: ''},
-      semester: {type: 'string', default: ''},
+      scope: {type: 'string'},
+      semester: {type: 'string'},
       version: {type: 'string', default: 'v1'},
       'dry-run': {type: 'boolean', default: false},
       execute: {type: 'boolean', default: false},
@@ -321,9 +423,11 @@ async function main(argv = process.argv.slice(2)) {
     console.log(JSON.stringify(await runDirectRemove({envName: values.env, guideId: values.remove, reason: values.reason, actor: values.actor}), null, 2));
     return;
   }
+  const allowPartialArtifacts = Boolean(values.upload && values.execute && !values['dry-run']);
   const pkg = await inspectGuidePackage({
     htmlPath: values.html, pdfPath: values.pdf, course: values.course, slug: values.slug,
     title: values.title, scope: values.scope, semester: values.semester, version: values.version,
+    allowPartialArtifacts,
   });
   if (!values.execute || values['dry-run']) {
     console.log(JSON.stringify({
