@@ -1127,6 +1127,9 @@ function guideForm(patch={}) {
   })) {
     data.set(k, patch[k] ?? v);
   }
+  for (const extra of ['create_only', 'record_version']) {
+    if (patch[extra] !== undefined) data.set(extra, String(patch[extra]));
+  }
   return data;
 }
 
@@ -1305,4 +1308,398 @@ test('study guides validate strict HTML/PDF constraints, require admin auth, rew
   assert.equal((await publicDownload(id)).status,404);
   assert.equal((await bucket.list()).objects.length,0);
   assert.equal(removed.audit[0].action,'guide_removed');
+});
+
+test('study guide metadata and revision endpoints enforce auth, origin/CSRF, and actual body/file size limits', async () => {
+  const uploadRes=await admin('/admin/api/study-guides',{method:'POST',body:guideForm()});
+  assert.equal(uploadRes.status,201);
+  const created=await uploadRes.json();
+  const id=created.guide.id;
+  const metaBody={record_version:created.guide.record_version,course_id:course.id,title:'Updated Title',scope:'Weeks 1–8',semester:'Fall 2026'};
+
+  // Reject anonymous, student, non-admin, wrong-origin, missing CSRF, cross-site, and publicOrigin requests.
+  for (const endpoint of [`/admin/api/study-guides/${id}/metadata`, `/admin/api/study-guides/${id}/revisions`]) {
+    const isJson=endpoint.endsWith('/metadata');
+    const makeInit=()=>isJson
+      ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(metaBody)}
+      : {method:'POST',body:(()=>{const f=new FormData();f.set('record_version',String(created.guide.record_version));f.set('version','v2');f.set('html',new File([validGuideHtml],'guide.html',{type:'text/html'}));return f;})()};
+    // Missing JWT -> 401
+    assert.equal((await dispatch(new Request(`${adminOrigin}${endpoint}`,{...makeInit(),headers:{...(isJson?{'Content-Type':'application/json'}:{}),Origin:adminOrigin,'X-Requested-With':'root-admin'}}))).status,401);
+    // Student / non-admin JWT -> 401/403
+    for (const jwt of ['', await studentToken(), await adminToken({email:studentEmail}), await adminToken({}, wrongKey)]) {
+      assert.ok([401,403].includes((await admin(endpoint,{method:'POST',body:isJson?metaBody:makeInit().body,jwt})).status));
+    }
+    // Wrong Origin -> 403
+    assert.equal((await dispatch(new Request(`${adminOrigin}${endpoint}`,{...makeInit(),headers:{...(isJson?{'Content-Type':'application/json'}:{}),'Cf-Access-Jwt-Assertion':await adminToken(),Origin:'https://evil.invalid','X-Requested-With':'root-admin'}}))).status,403);
+    // Missing X-Requested-With -> 403
+    assert.equal((await dispatch(new Request(`${adminOrigin}${endpoint}`,{...makeInit(),headers:{...(isJson?{'Content-Type':'application/json'}:{}),'Cf-Access-Jwt-Assertion':await adminToken(),Origin:adminOrigin}}))).status,403);
+    // Cross-site Sec-Fetch-Site -> 403
+    assert.equal((await invokeNode(new Request(`${adminOrigin}${endpoint}`,{...makeInit(),headers:{...(isJson?{'Content-Type':'application/json'}:{}),'Cf-Access-Jwt-Assertion':await adminToken(),Origin:adminOrigin,'X-Requested-With':'root-admin','Sec-Fetch-Site':'cross-site'}}))).status,403);
+    // Wrong host (publicOrigin) -> 404
+    assert.equal((await dispatch(new Request(`${publicOrigin}${endpoint}`,{...makeInit(),headers:{...(isJson?{'Content-Type':'application/json'}:{}),'Cf-Access-Jwt-Assertion':await adminToken(),Origin:adminOrigin,'X-Requested-With':'root-admin'}}))).status,404);
+  }
+
+  // Oversized JSON (> 8 KiB) rejected with 413 when Content-Length is omitted OR spoofed small.
+  const bigJsonBytes=new TextEncoder().encode(JSON.stringify({...metaBody,scope:'x'.repeat(9000)}));
+  for (const extraHeaders of [{}, {'Content-Length':'100'}]) {
+    const stream=new ReadableStream({start(c){c.enqueue(bigJsonBytes);c.close();}});
+    const res=await invokeNode(new Request(`${adminOrigin}/admin/api/study-guides/${id}/metadata`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json',Origin:adminOrigin,'X-Requested-With':'root-admin','Cf-Access-Jwt-Assertion':await adminToken(),...extraHeaders},
+      body:stream, duplex:'half',
+    }));
+    assert.equal(res.status,413);
+  }
+
+  // Oversized multipart (> 27 MiB) rejected with 413 when Content-Length is omitted OR spoofed small.
+  const oversizeStream=async(extraHeaders)=>invokeNode(new Request(`${adminOrigin}/admin/api/study-guides/${id}/revisions`,{
+    method:'POST',
+    headers:{'Content-Type':'multipart/form-data; boundary=----rootbound',Origin:adminOrigin,'X-Requested-With':'root-admin','Cf-Access-Jwt-Assertion':await adminToken(),...extraHeaders},
+    body:new ReadableStream({
+      start(c){
+        const chunk=new Uint8Array(1024*1024);
+        for(let i=0;i<28;i++) c.enqueue(chunk);
+        c.close();
+      },
+    }),
+    duplex:'half',
+  }));
+  assert.equal((await oversizeStream({})).status,413);
+  assert.equal((await oversizeStream({'Content-Length':'256'})).status,413);
+
+  // Oversized individual HTML (> 2 MiB) and oversized individual PDF (> 24 MiB, total < 27 MiB) -> 413 with zero extra revisions/R2 objects.
+  const bigHtmlForm=new FormData();
+  bigHtmlForm.set('record_version',String(created.guide.record_version));
+  bigHtmlForm.set('version','v2');
+  bigHtmlForm.set('html',new File([`<!doctype html><p>${'a'.repeat(2*1024*1024+1)}</p>`],'big.html',{type:'text/html'}));
+  assert.equal((await invokeNode(new Request(`${adminOrigin}/admin/api/study-guides/${id}/revisions`,{
+    method:'POST', headers:{Origin:adminOrigin,'X-Requested-With':'root-admin','Cf-Access-Jwt-Assertion':await adminToken()}, body:bigHtmlForm,
+  }))).status,413);
+
+  const bigPdfBytes=new Uint8Array(24*1024*1024+1);
+  bigPdfBytes.set([0x25,0x50,0x44,0x46,0x2d]);
+  const bigPdfForm=new FormData();
+  bigPdfForm.set('record_version',String(created.guide.record_version));
+  bigPdfForm.set('version','v2');
+  bigPdfForm.set('pdf',new File([bigPdfBytes],'big.pdf',{type:'application/pdf'}));
+  assert.equal((await invokeNode(new Request(`${adminOrigin}/admin/api/study-guides/${id}/revisions`,{
+    method:'POST', headers:{Origin:adminOrigin,'X-Requested-With':'root-admin','Cf-Access-Jwt-Assertion':await adminToken()}, body:bigPdfForm,
+  }))).status,413);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM study_guide_revisions WHERE guide_id=?').bind(id).first()).n,1);
+  assert.equal((await bucket.list()).objects.length,2);
+});
+
+test('study guide metadata edits rotate catalog generation, reject immutable slug/stale versions with zero audit rows, and preserve concurrency invariants', async () => {
+  const uploadRes=await admin('/admin/api/study-guides',{method:'POST',body:guideForm()});
+  assert.equal(uploadRes.status,201);
+  const draft=await uploadRes.json();
+  const id=draft.guide.id;
+  assert.equal(draft.has_unpublished_changes,false);
+
+  // create_only=true rejects duplicate slug with 409; stale record_version on POST /study-guides rejects with 409.
+  const dupCreateOnly=await admin('/admin/api/study-guides',{method:'POST',body:guideForm({create_only:'true'})});
+  assert.equal(dupCreateOnly.status,409);
+  const staleUpload=await admin('/admin/api/study-guides',{method:'POST',body:guideForm({version:'v1.1',record_version:draft.guide.record_version+5})});
+  assert.equal(staleUpload.status,409);
+
+  // Matching record_version on POST /study-guides updates draft cleanly (and bumps record_version).
+  const matchedUpload=await admin('/admin/api/study-guides',{method:'POST',body:guideForm({version:'v1.1',record_version:draft.guide.record_version})});
+  assert.equal(matchedUpload.status,201);
+  const updatedDraft=await matchedUpload.json();
+  assert.equal(updatedDraft.guide.record_version,draft.guide.record_version+1);
+
+  // Publish draft -> has_unpublished_changes remains false.
+  const pub=await read(await admin(`/admin/api/study-guides/${id}/publish`,{
+    method:'POST', body:{record_version:updatedDraft.guide.record_version, revision_id:updatedDraft.guide.current_revision_id},
+  }));
+  assert.equal(pub.has_unpublished_changes,false);
+
+  // Idempotent publish retry succeeds for genuine publish operation.
+  const idempInitial=await admin(`/admin/api/study-guides/${id}/publish`,{
+    method:'POST', body:{record_version:updatedDraft.guide.record_version, revision_id:updatedDraft.guide.current_revision_id},
+  });
+  assert.equal(idempInitial.status,200);
+
+  // Immutable slug change is rejected with 400.
+  assert.equal((await admin(`/admin/api/study-guides/${id}/metadata`,{
+    method:'POST', body:{record_version:pub.guide.record_version,course_id:course.id,title:'Valid Title',scope:'',semester:'',slug:'other-slug'},
+  })).status,400);
+
+  // Capture catalog generation + cursor before metadata update (seed extra resources so next_cursor exists).
+  const seedStatements=[];
+  for(let n=1;n<=205;n++) {
+    const rid=`${n.toString(16).padStart(8,'0')}-2222-4222-8222-222222222222`;
+    seedStatements.push(
+      db.prepare(`INSERT INTO submissions(id,course_id,type,title,semester,status,created_at,updated_at,last_operation)
+        VALUES(?,?,'Summary','Filler','','published','2025-01-01T00:00:00.000Z','2025-01-01T00:00:00.000Z',?)`).bind(rid,course.id,rid),
+      db.prepare(`INSERT INTO resources(id,course_id,type,title,semester,status,published_at,updated_at,published_by)
+        VALUES(?,?,'Summary','Filler','','published','2025-01-01T00:00:00.000Z','2025-01-01T00:00:00.000Z','synthetic')`).bind(rid,course.id),
+    );
+  }
+  await db.batch(seedStatements);
+  const genBefore=(await db.prepare('SELECT generation FROM catalog_state WHERE singleton=1').first()).generation;
+  const firstPage=await publicCatalog();
+  assert.ok(firstPage.next_cursor);
+
+  // Metadata edit updates published guide immediately and rotates catalog_state.generation.
+  const metaUpdated=await read(await admin(`/admin/api/study-guides/${id}/metadata`,{
+    method:'POST',
+    body:{record_version:pub.guide.record_version,course_id:otherCourse.id,title:'Updated Live Guide Title',scope:'Weeks 1–10',semester:'Spring 2027'},
+  }));
+  assert.equal(metaUpdated.guide.record_version,pub.guide.record_version+1);
+  assert.equal(metaUpdated.guide.course_id,otherCourse.id);
+  assert.equal(metaUpdated.guide.title,'Updated Live Guide Title');
+  assert.equal(metaUpdated.guide.scope,'Weeks 1–10');
+  assert.equal(metaUpdated.guide.semester,'Spring 2027');
+  assert.equal(metaUpdated.audit[0].action,'guide_updated');
+  const genAfter=(await db.prepare('SELECT generation FROM catalog_state WHERE singleton=1').first()).generation;
+  assert.notEqual(genAfter,genBefore);
+
+  // Old cursor fails with 409 catalog_changed; live HTML course link and /resources reflect updated metadata.
+  const staleCursorRes=await dispatch(new Request(`${publicOrigin}/resources?cursor=${firstPage.next_cursor}`));
+  assert.equal(staleCursorRes.status,409);
+  assert.equal((await staleCursorRes.json()).code,'catalog_changed');
+  const catUpdated=await read(await dispatch(new Request(`${publicOrigin}/resources?course_id=${otherCourse.id}`)));
+  assert.equal(catUpdated.resources.length,1);
+  assert.equal(catUpdated.resources[0].title,'Updated Live Guide Title');
+  assert.equal(catUpdated.resources[0].scope,'Weeks 1–10');
+  const liveHtml=await (await dispatch(new Request(`${studentOrigin}/guides/data-security-midterm`))).text();
+  assert.match(liveHtml,new RegExp(`data-guide-course[^>]*href="/\\?course=${otherCourse.id}"`));
+
+  // Idempotent publish retry MUST NOT succeed after a metadata edit (even though metadata also logs 'guide_updated').
+  const fakePubRetry=await admin(`/admin/api/study-guides/${id}/publish`,{
+    method:'POST', body:{record_version:pub.guide.record_version, revision_id:pub.guide.current_revision_id},
+  });
+  assert.equal(fakePubRetry.status,409);
+
+  // Stale record_version metadata edit -> 409 with ZERO new audit rows.
+  const auditBeforeStale=(await db.prepare('SELECT COUNT(*) AS n FROM study_guide_audit WHERE guide_id=?').bind(id).first()).n;
+  const staleMeta=await admin(`/admin/api/study-guides/${id}/metadata`,{
+    method:'POST', body:{record_version:pub.guide.record_version,course_id:otherCourse.id,title:'Stale Write',scope:'',semester:''},
+  });
+  assert.equal(staleMeta.status,409);
+  const auditAfterStale=(await db.prepare('SELECT COUNT(*) AS n FROM study_guide_audit WHERE guide_id=?').bind(id).first()).n;
+  assert.equal(auditAfterStale,auditBeforeStale);
+
+  // Duplicate-slug UNIQUE constraint race on create -> 409 (not 503).
+  let batchIntercepted=false;
+  const uniqueRaceDb=new Proxy(db,{
+    get(target,key){
+      if(key==='batch') return async stmts=>{
+        if(!batchIntercepted){batchIntercepted=true;throw new Error('UNIQUE constraint failed: study_guides.slug');}
+        return target.batch(stmts);
+      };
+      const value=target[key]; return typeof value==='function'?value.bind(target):value;
+    },
+  });
+  const raceCreate=await invokeNode(new Request(`${adminOrigin}/admin/api/study-guides`,{
+    method:'POST',
+    headers:{Origin:adminOrigin,'X-Requested-With':'root-admin','Cf-Access-Jwt-Assertion':await adminToken()},
+    body:guideForm({slug:'unique-race-slug',create_only:'true'}),
+  }),{DB:uniqueRaceDb});
+  assert.equal(raceCreate.status,409);
+
+  // Remove guide -> subsequent metadata & revision calls fail with 409 and write zero audit rows.
+  const removed=await read(await admin(`/admin/api/study-guides/${id}/remove`,{
+    method:'POST', body:{record_version:metaUpdated.guide.record_version, reason:'Retired'},
+  }));
+  const auditAtRemove=(await db.prepare('SELECT COUNT(*) AS n FROM study_guide_audit WHERE guide_id=?').bind(id).first()).n;
+  assert.equal((await admin(`/admin/api/study-guides/${id}/metadata`,{
+    method:'POST', body:{record_version:removed.guide.record_version,course_id:otherCourse.id,title:'Should Fail',scope:'',semester:''},
+  })).status,409);
+  const removedRevForm=new FormData();
+  removedRevForm.set('record_version',String(removed.guide.record_version));
+  removedRevForm.set('version','v2');
+  removedRevForm.set('html',new File([validGuideHtml],'g.html',{type:'text/html'}));
+  assert.equal((await admin(`/admin/api/study-guides/${id}/revisions`,{method:'POST',body:removedRevForm})).status,409);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM study_guide_audit WHERE guide_id=?').bind(id).first()).n,auditAtRemove);
+});
+
+test('single-artifact study guide revisions copy forward unchanged artifacts, preserve live metadata/CSP until publish, handle concurrent races, and survive cleanup failure', async () => {
+  const created=await (await admin('/admin/api/study-guides',{method:'POST',body:guideForm({create_only:'true'})})).json();
+  const id=created.guide.id;
+  const rev1=created.guide.current_revision_id;
+  const pub1=await read(await admin(`/admin/api/study-guides/${id}/publish`,{
+    method:'POST', body:{record_version:created.guide.record_version, revision_id:rev1},
+  }));
+  assert.equal(pub1.has_unpublished_changes,false);
+
+  // Empty revision upload (neither HTML nor PDF) -> 400.
+  const emptyForm=new FormData();
+  emptyForm.set('record_version',String(pub1.guide.record_version));
+  emptyForm.set('version','v2');
+  assert.equal((await admin(`/admin/api/study-guides/${id}/revisions`,{method:'POST',body:emptyForm})).status,400);
+
+  // Invalid PDF-only upload -> 400 with zero orphan R2 objects.
+  const badPdfForm=new FormData();
+  badPdfForm.set('record_version',String(pub1.guide.record_version));
+  badPdfForm.set('version','v2');
+  badPdfForm.set('pdf',new File(['not-a-pdf'],'bad.pdf',{type:'application/pdf'}));
+  assert.equal((await admin(`/admin/api/study-guides/${id}/revisions`,{method:'POST',body:badPdfForm})).status,400);
+  assert.equal((await bucket.list()).objects.length,2);
+
+  // HTML-only revision v2 -> copies forward existing PDF to fresh R2 key, recomputes script_sha256, keeps v1 live.
+  const v2Script='console.log("study-guide-v2");';
+  const v2Html=validGuideHtml.replace(guideScript, v2Script);
+  const v2Form=new FormData();
+  v2Form.set('record_version',String(pub1.guide.record_version));
+  v2Form.set('version','v2');
+  v2Form.set('html',new File([v2Html],'guide-v2.html',{type:'text/html'}));
+  const v2Res=await read(await admin(`/admin/api/study-guides/${id}/revisions`,{method:'POST',body:v2Form}));
+  const rev2=v2Res.guide.current_revision_id;
+  assert.notEqual(rev2,rev1);
+  assert.equal(v2Res.guide.published_revision_id,rev1);
+  assert.equal(v2Res.guide.version,'v1');
+  assert.equal(v2Res.guide.title,'Midterm Study Guide');
+  assert.equal(v2Res.has_unpublished_changes,true);
+  const rev2Row=v2Res.revisions.find(r=>r.id===rev2);
+  assert.equal(rev2Row.script_sha256,createHash('sha256').update(v2Script).digest('base64'));
+  assert.equal(rev2Row.pdf_sha256,created.revisions[0].pdf_sha256);
+  // Live guide still serves v1 script CSP hash while v2 is staged.
+  const liveV1=await dispatch(new Request(`${studentOrigin}/guides/data-security-midterm`));
+  assert.match(liveV1.headers.get('Content-Security-Policy'),new RegExp(createHash('sha256').update(guideScript).digest('base64').replace(/[+/=]/g,'\\$&')));
+
+  // List endpoint filters by search (title/slug/course_id) and exposes has_unpublished_changes accurately.
+  const listBySlug=await read(await admin('/admin/api/study-guides?status=published&search=security-midterm'));
+  assert.equal(listBySlug.study_guides.length,1);
+  assert.equal(listBySlug.study_guides[0].has_unpublished_changes,true);
+  const listByCourse=await read(await admin(`/admin/api/study-guides?search=${course.id}`));
+  assert.equal(listByCourse.study_guides.length,1);
+  assert.equal((await read(await admin('/admin/api/study-guides?search=no-such-match'))).study_guides.length,0);
+
+  // Upload HTML-only v3 while post-commit cleanup fails -> v3 STILL returns 200 and rev2 was marked delete_pending.
+  const v3Script='console.log("study-guide-v3");';
+  const v3Html=validGuideHtml.replace(guideScript, v3Script);
+  const v3Form=new FormData();
+  v3Form.set('record_version',String(v2Res.guide.record_version));
+  v3Form.set('version','v3');
+  v3Form.set('html',new File([v3Html],'guide-v3.html',{type:'text/html'}));
+  const failDeleteBucket=new Proxy(bucket,{
+    get(target,key){
+      if(key==='delete') return async()=>{throw new Error('synthetic_cleanup_delete_failure');};
+      const value=target[key]; return typeof value==='function'?value.bind(target):value;
+    },
+  });
+  const v3Resp=await invokeNode(new Request(`${adminOrigin}/admin/api/study-guides/${id}/revisions`,{
+    method:'POST',
+    headers:{Origin:adminOrigin,'X-Requested-With':'root-admin','Cf-Access-Jwt-Assertion':await adminToken()},
+    body:v3Form,
+  }),{PRIVATE_FILES:failDeleteBucket});
+  assert.equal(v3Resp.status,200,await v3Resp.clone().text());
+  const v3Data=await v3Resp.json();
+  const rev3=v3Data.guide.current_revision_id;
+  assert.equal(v3Data.revisions.find(r=>r.id===rev2).status,'delete_pending');
+  assert.equal(v3Data.revisions.find(r=>r.id===rev1).status,'ready');
+  await db.prepare("UPDATE study_guide_revisions SET delete_after='2020-01-01T00:00:00.000Z' WHERE id=?").bind(rev2).run();
+  await cleanup();
+  assert.equal((await db.prepare('SELECT status FROM study_guide_revisions WHERE id=?').bind(rev2).first()).status,'deleted');
+
+  // PDF-only v4 copies forward v3 HTML (preserving v3 script_sha256) and cleans up superseded draft v3.
+  const v4Form=new FormData();
+  v4Form.set('record_version',String(v3Data.guide.record_version));
+  v4Form.set('version','v4');
+  v4Form.set('pdf',new File(['%PDF-1.7\n%study-guide-v4'],'guide-v4.pdf',{type:'application/pdf'}));
+  const v4Data=await read(await admin(`/admin/api/study-guides/${id}/revisions`,{method:'POST',body:v4Form}));
+  const rev4=v4Data.guide.current_revision_id;
+  assert.equal(v4Data.revisions.find(r=>r.id===rev4).script_sha256,createHash('sha256').update(v3Script).digest('base64'));
+  assert.equal(v4Data.revisions.find(r=>r.id===rev3).status,'deleted');
+
+  // Publish v4 -> updates live CSP script hash, deletes v1, clears has_unpublished_changes, and supports idempotent retry.
+  const pub4=await read(await admin(`/admin/api/study-guides/${id}/publish`,{
+    method:'POST', body:{record_version:v4Data.guide.record_version, revision_id:rev4},
+  }));
+  assert.equal(pub4.has_unpublished_changes,false);
+  assert.equal((await bucket.list()).objects.length,2);
+  const liveV4=await dispatch(new Request(`${studentOrigin}/guides/data-security-midterm`));
+  assert.match(liveV4.headers.get('Content-Security-Policy'),new RegExp(createHash('sha256').update(v3Script).digest('base64').replace(/[+/=]/g,'\\$&')));
+  assert.equal(await (await publicDownload(id)).text(),'%PDF-1.7\n%study-guide-v4');
+  assert.equal((await admin(`/admin/api/study-guides/${id}/publish`,{
+    method:'POST', body:{record_version:v4Data.guide.record_version, revision_id:rev4},
+  })).status,200);
+
+  // Authenticated GET + HEAD on admin files endpoint.
+  for(const artifact of ['html','pdf']) {
+    for(const method of ['GET','HEAD']) {
+      const fRes=await admin(`/admin/api/study-guides/${id}/files/${rev4}?artifact=${artifact}`,{method});
+      assert.equal(fRes.status,200);
+      assert.match(fRes.headers.get('Content-Disposition'),new RegExp(`^attachment; filename="guide-data-security-midterm-v4\\.${artifact}"$`));
+      assert.match(fRes.headers.get('Content-Security-Policy'),/sandbox/);
+      await fRes.arrayBuffer();
+    }
+  }
+
+  // Concurrent metadata edit during in-flight R2 PUT causes revision upload to return 409 without clobbering newer state.
+  let injectedMeta=false;
+  const raceBucket=new Proxy(bucket,{
+    get(target,key){
+      if(key==='put') return async(k,v,opts)=>{
+        const res=await target.put(k,v,opts);
+        if(!injectedMeta) {
+          injectedMeta=true;
+          const mRes=await admin(`/admin/api/study-guides/${id}/metadata`,{
+            method:'POST',
+            body:{record_version:pub4.guide.record_version,course_id:course.id,title:'Concurrent Winner',scope:'Updated',semester:''},
+          });
+          assert.equal(mRes.status,200);
+        }
+        return res;
+      };
+      const value=target[key]; return typeof value==='function'?value.bind(target):value;
+    },
+  });
+  const auditBeforeRace=(await db.prepare('SELECT COUNT(*) AS n FROM study_guide_audit WHERE guide_id=?').bind(id).first()).n;
+  const racedForm=new FormData();
+  racedForm.set('record_version',String(pub4.guide.record_version));
+  racedForm.set('version','v5');
+  racedForm.set('pdf',new File(['%PDF-1.7\n%raced'],'raced.pdf',{type:'application/pdf'}));
+  const racedResp=await invokeNode(new Request(`${adminOrigin}/admin/api/study-guides/${id}/revisions`,{
+    method:'POST',
+    headers:{Origin:adminOrigin,'X-Requested-With':'root-admin','Cf-Access-Jwt-Assertion':await adminToken()},
+    body:racedForm,
+  }),{PRIVATE_FILES:raceBucket});
+  assert.equal(racedResp.status,409);
+  const afterRaceRow=await db.prepare('SELECT title,record_version,last_operation FROM study_guides WHERE id=?').bind(id).first();
+  assert.equal(afterRaceRow.title,'Concurrent Winner');
+  assert.equal(afterRaceRow.record_version,pub4.guide.record_version+1);
+  assert.match(afterRaceRow.last_operation,/^metadata:/);
+  // Only the metadata update added an audit row; zero orphan guide_uploaded or guide_upload_abandoned rows were written.
+  const auditsAfterRace=(await db.prepare('SELECT action,operation_id FROM study_guide_audit WHERE guide_id=? ORDER BY id DESC').bind(id).all()).results;
+  assert.equal(auditsAfterRace.length,auditBeforeRace+1);
+  assert.equal(auditsAfterRace[0].action,'guide_updated');
+  assert.equal(auditsAfterRace[0].operation_id,afterRaceRow.last_operation);
+  assert.equal((await bucket.list()).objects.length,2);
+
+  // R2 PUT failure returns 502, records guide_upload_abandoned, and preserves live published guide.
+  const failPutBucket=new Proxy(bucket,{
+    get(target,key){
+      if(key==='put') return async()=>{throw new Error('synthetic_r2_put_failure');};
+      const value=target[key]; return typeof value==='function'?value.bind(target):value;
+    },
+  });
+  const failPutForm=new FormData();
+  failPutForm.set('record_version',String(afterRaceRow.record_version));
+  failPutForm.set('version','v5');
+  failPutForm.set('pdf',new File(['%PDF-1.7\n%fail'],'fail.pdf',{type:'application/pdf'}));
+  const failPutResp=await invokeNode(new Request(`${adminOrigin}/admin/api/study-guides/${id}/revisions`,{
+    method:'POST',
+    headers:{Origin:adminOrigin,'X-Requested-With':'root-admin','Cf-Access-Jwt-Assertion':await adminToken()},
+    body:failPutForm,
+  }),{PRIVATE_FILES:failPutBucket});
+  assert.equal(failPutResp.status,502);
+  const afterFail=await read(await admin(`/admin/api/study-guides/${id}`));
+  assert.equal(afterFail.guide.published_revision_id,rev4);
+  assert.equal(afterFail.audit[0].action,'guide_upload_abandoned');
+  assert.equal(await (await publicDownload(id)).text(),'%PDF-1.7\n%study-guide-v4');
+
+  // Unpublish + remove lifecycle regression check.
+  const unpub=await read(await admin(`/admin/api/study-guides/${id}/unpublish`,{
+    method:'POST', body:{record_version:afterFail.guide.record_version, reason:'Hold'},
+  }));
+  assert.equal((await dispatch(new Request(`${studentOrigin}/guides/data-security-midterm`))).status,404);
+  assert.equal((await publicDownload(id)).status,404);
+  const removed=await read(await admin(`/admin/api/study-guides/${id}/remove`,{
+    method:'POST', body:{record_version:unpub.guide.record_version, reason:'Done'},
+  }));
+  assert.equal(removed.guide.status,'removed');
+  assert.equal((await bucket.list()).objects.length,0);
 });

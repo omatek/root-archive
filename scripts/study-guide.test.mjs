@@ -4,8 +4,30 @@ import {mkdtemp, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
-import {validateSlug, validateVersion, validateStudyGuideHtml, validateStudyGuidePdf} from '../shared/study-guide.mjs';
-import {inspectGuidePackage} from './publish-guide.mjs';
+import * as sharedContract from '../shared/study-guide.mjs';
+import * as adminContract from '../admin/js/study-guide-contract.mjs';
+import {inspectGuidePackage, runUploadMode} from './publish-guide.mjs';
+
+const {validateSlug, validateVersion, validateStudyGuideHtml, validateStudyGuidePdf} = sharedContract;
+
+test('shared/study-guide.mjs re-exports exact canonical contract from admin/js/study-guide-contract.mjs', () => {
+  const expectedKeys = [
+    'MAX_GUIDE_HTML_BYTES',
+    'MAX_GUIDE_PDF_BYTES',
+    'SHA256_BASE64',
+    'SLUG_REGEX',
+    'VERSION_REGEX',
+    'validateSlug',
+    'validateStudyGuideHtml',
+    'validateStudyGuidePdf',
+    'validateVersion',
+  ];
+  assert.deepEqual(Object.keys(sharedContract).sort(), expectedKeys);
+  assert.deepEqual(Object.keys(adminContract).sort(), expectedKeys);
+  for (const key of expectedKeys) {
+    assert.equal(sharedContract[key], adminContract[key], `Expected identical binding for ${key}`);
+  }
+});
 
 test('study guide slug, version, HTML sanitizer, and PDF signature validator enforce boundaries', async () => {
   assert.equal(validateSlug('data-security-analytics-midterm'), 'data-security-analytics-midterm');
@@ -64,6 +86,131 @@ test('inspectGuidePackage validates local HTML+PDF package against site/courses.
     await assert.rejects(inspectGuidePackage({
       htmlPath, pdfPath, course: '9999999', slug: 'data-security-analytics-midterm', title: 'Bad course',
     }), /Unknown course/);
+  } finally {
+    await rm(dir, {recursive: true, force: true});
+  }
+});
+
+test('runUploadMode creates new guides with create_only and reuses record_version across metadata + single-artifact updates', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'guide-upload-'));
+  const origin = 'https://moderation.example.invalid';
+  const guideId = '11111111-1111-4111-8111-111111111111';
+  const rev1 = '22222222-2222-4222-8222-222222222222';
+  const rev2 = '33333333-3333-4333-8333-333333333333';
+  const rev3 = '44444444-4444-4444-8444-444444444444';
+  try {
+    const htmlPath = join(dir, 'guide.html');
+    const pdfPath = join(dir, 'guide.pdf');
+    await writeFile(htmlPath, '<!doctype html><html lang="en"><body><h1>Guide</h1><script>console.log(1)</script></body></html>');
+    await writeFile(pdfPath, '%PDF-1.7\n%ok');
+
+    // 1. Create new study guide via create_only=true and publish.
+    const createCalls = [];
+    const createPkg = await inspectGuidePackage({
+      htmlPath, pdfPath, course: '0403272', slug: 'dsa-midterm',
+      title: 'Initial Title', scope: 'Weeks 1–6', version: 'v1', allowPartialArtifacts: true,
+    });
+    const createOut = await runUploadMode({
+      pkg: createPkg, origin, publish: true, token: 'header.payload.sig',
+      fetchImpl: async (url, init) => {
+        createCalls.push({url, method: init.method, body: init.body});
+        if (url.endsWith('/admin/api/session')) return Response.json({email: 'root@example.invalid'});
+        if (url.includes('/admin/api/study-guides?search=')) return Response.json({study_guides: []});
+        if (url.endsWith('/admin/api/study-guides')) {
+          assert.equal(init.body.get('create_only'), 'true');
+          return Response.json({guide: {id: guideId, record_version: 1, current_revision_id: rev1, status: 'draft'}});
+        }
+        if (url.endsWith(`/admin/api/study-guides/${guideId}/publish`)) {
+          assert.deepEqual(JSON.parse(init.body), {record_version: 1, revision_id: rev1});
+          return Response.json({guide: {id: guideId, record_version: 2, current_revision_id: rev1, status: 'published'}});
+        }
+        throw new Error(`Unexpected URL ${url}`);
+      },
+    });
+    assert.equal(createOut.guide.record_version, 2);
+
+    // 2. Existing guide: metadata changed + HTML-only revision update -> reuses record_version 2 -> 3 -> 4.
+    const updateCalls = [];
+    const htmlOnlyPkg = await inspectGuidePackage({
+      htmlPath, course: '0403272', slug: 'dsa-midterm',
+      title: 'Updated Title', scope: 'Weeks 1–8', version: 'v2', allowPartialArtifacts: true,
+    });
+    const updateOut = await runUploadMode({
+      pkg: htmlOnlyPkg, origin, publish: true, token: 'header.payload.sig',
+      fetchImpl: async (url, init) => {
+        updateCalls.push({url, method: init.method});
+        if (url.endsWith('/admin/api/session')) return Response.json({email: 'root@example.invalid'});
+        if (url.includes('/admin/api/study-guides?search=')) {
+          return Response.json({
+            study_guides: [{
+              id: guideId, slug: 'dsa-midterm', course_id: '0403272', title: 'Initial Title',
+              scope: 'Weeks 1–6', semester: '', status: 'published', record_version: 2, current_revision_id: rev1,
+            }],
+          });
+        }
+        if (url.endsWith(`/admin/api/study-guides/${guideId}/metadata`)) {
+          assert.deepEqual(JSON.parse(init.body), {
+            record_version: 2, course_id: '0403272', title: 'Updated Title', scope: 'Weeks 1–8', semester: '',
+          });
+          return Response.json({guide: {id: guideId, record_version: 3, current_revision_id: rev1, status: 'published'}});
+        }
+        if (url.endsWith(`/admin/api/study-guides/${guideId}/revisions`)) {
+          assert.equal(init.body.get('record_version'), '3');
+          assert.equal(init.body.get('version'), 'v2');
+          assert.ok(init.body.get('html') instanceof File);
+          assert.equal(init.body.get('pdf'), null);
+          return Response.json({guide: {id: guideId, record_version: 4, current_revision_id: rev2, status: 'published'}});
+        }
+        if (url.endsWith(`/admin/api/study-guides/${guideId}/publish`)) {
+          assert.deepEqual(JSON.parse(init.body), {record_version: 4, revision_id: rev2});
+          return Response.json({guide: {id: guideId, record_version: 5, current_revision_id: rev2, status: 'published'}});
+        }
+        throw new Error(`Unexpected URL ${url}`);
+      },
+    });
+    assert.equal(updateOut.guide.record_version, 5);
+    assert.deepEqual(updateCalls.map(c => new URL(c.url).pathname), [
+      '/admin/api/session',
+      '/admin/api/study-guides',
+      `/admin/api/study-guides/${guideId}/metadata`,
+      `/admin/api/study-guides/${guideId}/revisions`,
+      `/admin/api/study-guides/${guideId}/publish`,
+    ]);
+
+    // 3. Existing guide: unchanged metadata + PDF-only revision skips /metadata.
+    const pdfOnlyCalls = [];
+    const pdfOnlyPkg = await inspectGuidePackage({
+      pdfPath, slug: 'dsa-midterm', version: 'v3', allowPartialArtifacts: true,
+    });
+    const pdfOnlyOut = await runUploadMode({
+      pkg: pdfOnlyPkg, origin, publish: false, token: 'header.payload.sig',
+      fetchImpl: async (url, init) => {
+        pdfOnlyCalls.push(new URL(url).pathname);
+        if (url.endsWith('/admin/api/session')) return Response.json({email: 'root@example.invalid'});
+        if (url.includes('/admin/api/study-guides?search=')) {
+          return Response.json({
+            study_guides: [{
+              id: guideId, slug: 'dsa-midterm', course_id: '0403272', title: 'Updated Title',
+              scope: 'Weeks 1–8', semester: '', status: 'published', record_version: 5, current_revision_id: rev2,
+            }],
+          });
+        }
+        if (url.endsWith(`/admin/api/study-guides/${guideId}/revisions`)) {
+          assert.equal(init.body.get('record_version'), '5');
+          assert.equal(init.body.get('version'), 'v3');
+          assert.equal(init.body.get('html'), null);
+          assert.ok(init.body.get('pdf') instanceof File);
+          return Response.json({guide: {id: guideId, record_version: 6, current_revision_id: rev3, status: 'published'}});
+        }
+        throw new Error(`Unexpected URL ${url}`);
+      },
+    });
+    assert.equal(pdfOnlyOut.guide.record_version, 6);
+    assert.deepEqual(pdfOnlyCalls, [
+      '/admin/api/session',
+      '/admin/api/study-guides',
+      `/admin/api/study-guides/${guideId}/revisions`,
+    ]);
   } finally {
     await rm(dir, {recursive: true, force: true});
   }

@@ -22,6 +22,7 @@
       <button data-view="pending" aria-pressed="true">Pending &amp; re-review</button>
       <button data-view="published" aria-pressed="false">Published resources</button>
       <button data-view="history" aria-pressed="false">Rejected &amp; removed</button>
+      <button data-view="guides" aria-pressed="false" disabled>Study guides</button>
       <button data-view="analytics" aria-pressed="false" disabled>Analytics</button>
     </nav>
     <div id="queue-view">
@@ -29,6 +30,25 @@
     <p class="help" id="view-help">Unpublished records remain private until approved again.</p>
     <div id="records" class="records" aria-label="Moderation records"></div>
     <div class="actions pagination"><button id="load-more" class="button secondary" hidden>Load more</button><button id="retry-cleanup" class="text-button">Retry pending file cleanup</button></div>
+    </div>
+    <div id="guides-view" hidden>
+      <form id="guides-filter-form" class="filters">
+        <label for="guides-search">Search title, slug or course<input id="guides-search" type="search" maxlength="120" placeholder="Title, slug or course code"></label>
+        <label class="filter-select" for="guides-status-filter">Status
+          <select id="guides-status-filter">
+            <option value="">All</option>
+            <option value="draft">Draft</option>
+            <option value="published">Published</option>
+            <option value="unpublished">Unpublished</option>
+            <option value="removed">Removed</option>
+          </select>
+        </label>
+        <button class="button secondary" type="submit" id="search-guides">Search</button>
+        <button type="button" class="text-button" id="refresh-guides">Refresh</button>
+        <button type="button" class="button" id="new-guide-button">New study guide</button>
+      </form>
+      <p class="help">Manage interactive HTML5 + PDF study guides. Metadata saves update published catalog listings immediately; new file revisions remain private drafts until published.</p>
+      <div id="guides-list" class="records" aria-label="Study guides"></div>
     </div>
     <div id="analytics-view" hidden>
       <section class="section" aria-labelledby="analytics-overview-heading">
@@ -103,5 +123,115 @@
     <fieldset><legend>Opaque pixel redaction</legend><p class="help">Drag over the preview, or enter a rectangle in output pixels. Redactions are applied after every image adjustment.</p><div class="coordinates"><label>X<input type="number" id="redact-x" value="0" min="0" step="1"></label><label>Y<input type="number" id="redact-y" value="0" min="0" step="1"></label><label>Width<input type="number" id="redact-width" value="20" min="1" step="1"></label><label>Height<input type="number" id="redact-height" value="20" min="1" step="1"></label></div><div class="actions"><button class="button secondary" id="add-redaction" type="button">Redact rectangle</button><button class="text-button" id="undo-redaction" type="button">Undo last redaction</button></div></fieldset>
     <p class="help" id="image-dimensions"></p><div class="canvas-wrap" tabindex="0" role="region" aria-label="Scrollable image preview"><canvas id="editor-canvas" aria-label="Candidate image preview. Use rectangle fields above for keyboard redaction."></canvas></div><label class="check"><input type="checkbox" id="editor-inspected">I inspected this final preview, including all redactions.</label><div class="actions"><button class="button" id="save-edited" type="button">Save as private PNG candidate</button><button class="button secondary" id="download-edited" type="button">Export PNG locally</button></div>
   </div></dialog>
+
+  <dialog id="create-guide-dialog" aria-labelledby="create-guide-heading">
+    <div class="dialog-header">
+      <div><p class="eyebrow">New interactive study guide</p><h2 id="create-guide-heading" tabindex="-1">Create study guide draft</h2></div>
+      <button type="button" class="close-button" id="close-create-guide" aria-label="Close create study guide dialog">×</button>
+    </div>
+    <div class="dialog-body">
+      <div id="create-guide-status" class="status" role="status" aria-live="polite"></div>
+      <div class="notice session-recovery" hidden><p>Your draft stays here while you sign in again.</p><div class="actions"><a href="/" target="_blank" rel="noopener" class="button secondary">Open sign-in in a new tab</a><button class="button retry-session" type="button">Retry session</button></div></div>
+      <form id="create-guide-form" novalidate>
+        <div class="field-grid">
+          <div class="field"><label for="create-guide-course">Course</label><select id="create-guide-course" name="course_id" required></select></div>
+          <div class="field"><label for="create-guide-slug">Slug</label><input id="create-guide-slug" name="slug" required minlength="3" maxlength="80" placeholder="e.g. data-security-midterm"><p class="help" id="create-slug-hint">3–80 lowercase letters, numbers, or single hyphens.</p></div>
+        </div>
+        <div class="field"><label for="create-guide-title">Title</label><input id="create-guide-title" name="title" required minlength="3" maxlength="120"></div>
+        <div class="field-grid">
+          <div class="field"><label for="create-guide-scope">Scope <span class="optional">(optional)</span></label><input id="create-guide-scope" name="scope" maxlength="60" placeholder="e.g. Weeks 1–6"></div>
+          <div class="field"><label for="create-guide-semester">Semester <span class="optional">(optional)</span></label><input id="create-guide-semester" name="semester" maxlength="20" placeholder="4–20 characters or blank"></div>
+        </div>
+        <div class="field"><label for="create-guide-version">Version</label><input id="create-guide-version" name="version" required maxlength="16" value="v1" placeholder="v1"></div>
+        <div class="field-grid">
+          <div class="field"><label for="create-guide-html">HTML file</label><input id="create-guide-html" type="file" accept=".html,text/html" required><p class="help">Self-contained HTML5 document up to 2 MiB.</p></div>
+          <div class="field"><label for="create-guide-pdf">PDF file</label><input id="create-guide-pdf" type="file" accept=".pdf,application/pdf" required><p class="help">Matching pre-compiled A4 PDF up to 24 MiB.</p></div>
+        </div>
+        <div id="create-validation-summary" class="notice compact" aria-live="polite" hidden></div>
+        <div class="actions"><button class="button" type="submit" id="submit-create-guide">Create private draft</button><button class="button secondary" type="button" id="cancel-create-guide">Cancel</button></div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="guide-dialog" aria-labelledby="guide-heading">
+    <div class="dialog-header">
+      <div><p class="eyebrow" id="guide-state"></p><h2 id="guide-heading" tabindex="-1">Study guide</h2><p id="guide-reference" class="help"></p></div>
+      <div class="dialog-header-actions"><button type="button" class="text-button" id="reload-guide">Reload guide</button><button type="button" class="close-button" id="close-guide" aria-label="Close study guide">×</button></div>
+    </div>
+    <div class="dialog-body">
+      <div id="guide-status" class="status" role="status" aria-live="polite"></div>
+      <div class="notice session-recovery" hidden><p>Your unsaved metadata and HTML source edits remain in this tab while you sign in again.</p><div class="actions"><a href="/" target="_blank" rel="noopener" class="button secondary">Open sign-in in a new tab</a><button class="button retry-session" type="button">Retry session</button></div></div>
+      <div id="guide-reason-notice" class="notice compact" hidden></div>
+
+      <section class="section" aria-labelledby="guide-meta-heading">
+        <h3 id="guide-meta-heading">Metadata</h3>
+        <p id="guide-live-meta-note" class="help" hidden>This study guide is currently published. Saving metadata updates the live catalog immediately.</p>
+        <form id="guide-metadata-form" novalidate>
+          <div class="field-grid">
+            <div class="field"><label for="guide-meta-slug">Slug <span class="optional">(immutable)</span></label><input id="guide-meta-slug" class="readonly-field" readonly></div>
+            <div class="field"><label for="guide-meta-live-version">Live version</label><input id="guide-meta-live-version" class="readonly-field" readonly></div>
+          </div>
+          <div class="field"><label for="guide-meta-title">Title</label><input id="guide-meta-title" name="title" required minlength="3" maxlength="120"></div>
+          <div class="field-grid">
+            <div class="field"><label for="guide-meta-course">Course</label><select id="guide-meta-course" name="course_id" required></select></div>
+            <div class="field"><label for="guide-meta-scope">Scope <span class="optional">(optional)</span></label><input id="guide-meta-scope" name="scope" maxlength="60"></div>
+          </div>
+          <div class="field"><label for="guide-meta-semester">Semester <span class="optional">(optional)</span></label><input id="guide-meta-semester" name="semester" maxlength="20"></div>
+          <div class="actions"><button class="button secondary" type="submit" id="save-guide-metadata">Save metadata</button></div>
+        </form>
+      </section>
+
+      <section class="section" aria-labelledby="guide-files-heading">
+        <h3 id="guide-files-heading">Files &amp; source editor</h3>
+        <div id="guide-revisions"></div>
+        <div class="actions"><button type="button" class="button secondary" id="toggle-guide-editor" aria-expanded="false" aria-controls="guide-editor-panel">Open HTML source editor</button></div>
+        <div id="guide-editor-panel" class="notice compact" hidden>
+          <p class="help">Guide HTML is edited strictly as plain text source here and is never rendered or executed in the administration portal. Downloaded local HTML copies opened via <code>file://</code> do not inherit the Worker HTTP Content-Security-Policy.</p>
+          <div class="field"><label for="guide-html-source">HTML source editor</label><textarea id="guide-html-source" class="code-editor" rows="14" spellcheck="false"></textarea></div>
+          <div class="actions">
+            <button type="button" class="button secondary" id="validate-guide-html">Validate HTML</button>
+            <button type="button" class="button secondary" id="download-guide-html-source">Download edited HTML source</button>
+            <button type="button" class="text-button" id="discard-guide-html-edits">Discard source edits</button>
+          </div>
+          <div id="guide-html-validation" class="help" aria-live="polite"></div>
+        </div>
+        <form id="guide-revision-form" class="notice compact" novalidate>
+          <div class="field"><label for="guide-rev-version">Version label</label><input id="guide-rev-version" name="version" required maxlength="16" placeholder="v2"></div>
+          <div class="field-grid">
+            <div class="field"><label for="guide-rev-html">Upload HTML file <span class="optional">(optional if edited above or unchanged)</span></label><input id="guide-rev-html" type="file" accept=".html,text/html"></div>
+            <div class="field"><label for="guide-rev-pdf">Upload PDF file <span class="optional">(optional if unchanged)</span></label><input id="guide-rev-pdf" type="file" accept=".pdf,application/pdf"></div>
+          </div>
+          <p id="guide-carry-forward-note" class="help" hidden>No new PDF is attached; saving HTML-only changes carries forward the current ready PDF to the new candidate revision.</p>
+          <div id="guide-rev-validation" class="help" aria-live="polite"></div>
+          <div class="actions"><button class="button secondary" type="submit" id="save-guide-revision">Save candidate revision</button></div>
+        </form>
+      </section>
+
+      <section class="section" aria-labelledby="guide-decision-heading">
+        <h3 id="guide-decision-heading">Publication decision</h3>
+        <p class="help" id="guide-candidate-summary"></p>
+        <label class="check" id="guide-review-check-label"><input type="checkbox" id="guide-review-check">I verified the candidate HTML validation summary, inspected the matching PDF, and saved all metadata and source edits before publication.</label>
+        <div class="actions">
+          <button type="button" class="button" id="publish-guide">Publish candidate</button>
+          <button type="button" class="button secondary" id="unpublish-guide">Unpublish</button>
+          <button type="button" class="button danger" id="remove-guide">Permanently remove</button>
+        </div>
+        <div id="guide-public-state" class="notice compact" hidden>
+          <p id="guide-public-description"></p>
+          <div class="actions">
+            <a id="guide-public-reader-link" href="/" target="_blank" rel="noopener noreferrer" class="button secondary">Open public study guide ↗</a>
+            <a id="guide-public-pdf-link" href="/" target="_blank" rel="noopener noreferrer" class="button secondary">Open public PDF ↗</a>
+            <button type="button" class="text-button" id="check-guide-pdf">Check anonymous PDF availability</button>
+          </div>
+          <p class="help" id="guide-pdf-availability"></p>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="guide-history-heading">
+        <h3 id="guide-history-heading">Audit history</h3>
+        <ol id="guide-audit-list" class="audit-list"></ol>
+      </section>
+    </div>
+  </dialog>
 </body>
 </html>
