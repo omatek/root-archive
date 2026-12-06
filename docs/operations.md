@@ -7,7 +7,7 @@ draft-policy publication, or real submissions.
 
 ## Development loop
 
-Use [the backlog](backlog.md) and GitHub Issues for priorities. Start with an
+Use GitHub Issues (and prior planning history in git if needed) for priorities. Start with an
 unblocked task whose acceptance criteria fit one PR. Delegate its issue URL to
 Codex, Antigravity, DeepSeek, or another tool with repository access. Require
 `AGENTS.md`, a separate branch, exact test results, and a draft PR. Agents do not
@@ -68,7 +68,7 @@ cleanup off with no Cron. Put secrets in ignored `worker/.dev.vars` locally or
 approved Cloudflare secret storage for a human-controlled deployment. Never commit them.
 The existing public client/site identifiers are not secrets.
 
-See [frontend polish](frontend/polish.md) for the five supported resource types,
+See [the frontend README](frontend/README.md) (and prior frontend polish notes in git history) for the supported resource types,
 the materials-only URL filter, and the Google Audience/consent settings the
 owner must inspect. Removing the chooser's domain hint does not change server
 eligibility or override Google-side restrictions.
@@ -86,7 +86,7 @@ The intended frontend is `https://archive.rootamman.com` and the API is
 `https://api.rootamman.com`. Source configuration now declares that Worker custom
 domain and allows both the custom frontend and `https://root-archive.pages.dev`.
 The old Worker host remains enabled as a fallback; public R2 hosting is unchanged.
-See [PR #23 finalization](frontend/pr-23-finalization.md) for verified request paths,
+See the PR #23 finalization record (preserved in git history) for verified request paths,
 test evidence, the Turnstile warning assessment, and owner checks. These repository
 settings do not establish the deployed Cloudflare route or variables.
 

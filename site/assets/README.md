@@ -1,7 +1,10 @@
 # Frontend assets
 
-`brand/source.svg` is the supplied, unmodified identity sheet. The six standalone
-SVGs inline its exact hash path and underscore rectangle, with 8-unit padding
+Only runtime assets served by Cloudflare Pages live in `site/assets/`. Editable
+source SVGs live outside the deployment root in `assets-src/`.
+
+`../../assets-src/brand-source.svg` is the supplied, unmodified identity sheet. The six standalone
+SVGs in `brand/` inline its exact hash path and underscore rectangle, with 8-unit padding
 and a common `112 × 80` frame. No text, font dependency or external SVG reference
 is used. `../favicon.svg` centers the same geometry in a square; its strokes are
 not redrawn. Only root and archive variants are used in the archive interface.
@@ -15,7 +18,7 @@ font loading. No third-party font or CSS request is needed to browse the archive
 
 ## Social sharing
 
-`social/root-archive-og.svg` is the editable 1200 × 630 social card. It reuses
+`../../assets-src/root-archive-og.svg` is the editable 1200 × 630 social card. It reuses
 the desktop masthead's exact text, fonts, weights (700/600/450), 42:36:23 size
 ratio, baseline, tracking and 10px gaps, uniformly enlarged 4.8× and centered
 with generous margins. Its only colors are plum-black `#262229`, cream

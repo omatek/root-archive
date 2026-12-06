@@ -7,7 +7,7 @@ required checks and static public catalog remain operational until release.
 Current hosted state supersedes the historical checkpoints below: the essential
 real Google/Turnstile/contributor UI staging workflow passed and its authorized
 synthetic file was removed, identity scrubbed and private R2 verified empty.
-Uploads are paused. See [final acceptance](student-staging-final-acceptance.md).
+Uploads are paused (final staging acceptance record preserved in git history).
 Remaining nonessential campaigns are deferred, not passed; independent hosted
 Worker JWT verification and its risk disposition remain unresolved. Production
 integration and real contributor onboarding remain inactive. Migrations 0001
@@ -136,7 +136,7 @@ The replacement never writes submission PRs or needs a GitHub credential.
   requires plan selection/payment details even for its Free option. No plan or
   Access policy was enabled here. Account billing APIs are unavailable to the
   OAuth connection, so no paid entitlement is assumed. This Access observation
-  is superseded by the [14 November staging verification](staging-deployment.md):
+  is superseded by the 14 November staging verification (preserved in git history):
   onboarding and the application/policy now exist; compatible administrator
   login and DNS/TLS still need the explicitly approved operations in that plan.
 
@@ -250,7 +250,7 @@ Owner configuration required before a real administrator can sign in:
    the owner confirms Zero Trust Free. The selected Cloudflare login cannot
    authenticate the current exact-email allowlist with current account membership.
    The owner chose to plan email one-time PIN login; implementing it still needs
-   approval. See [the exact staging plan](staging-deployment.md).
+   approval (staging plan preserved in git history).
 2. Preserve the existing self-hosted Access application covering **the entire
    administrator hostname**, with a short session duration and an Allow policy listing the
    actual approved administrator addresses. No wildcard student-domain policy,
@@ -317,7 +317,7 @@ and withdrawn records currently have no age-based expiry. The approved policy
 requires pending submissions to receive moderation within 30 days and withdrawn
 files to be deleted within 7 days; monthly queue review alone does not enforce
 either deadline. Moderation audits also have no 24-month expiry. See the
-[legal–technical coherence report](legal-technical-coherence.md) for the approved
+PR #26 legal–technical coherence record (preserved in git history) for the approved
 schedule, implementation gaps and missing canonical policy sources.
 
 `CLEANUP_ENABLED=false` disables only the scheduled handler. Replacement,

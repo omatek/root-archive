@@ -30,7 +30,7 @@ whether to accept the remaining hosted-verification gap with Cloudflare Access
 and Worker JWT validation both enabled, or obtain direct Worker evidence first.
 
 The private moderation architecture and essential real Google/Turnstile/UI
-staging lifecycle already passed; preserve [that evidence](student-staging-final-acceptance.md).
+staging lifecycle already passed (evidence preserved in git history).
 PR #28 added locally verified permission receipts and policy integration; its
 schema 0003 is **not remotely applied**. No staging campaign needs repeating.
 
@@ -46,8 +46,8 @@ Generated production releases always have `SUBMISSIONS_ENABLED=false`.
 **Original preparation status:** Privacy Notice and
 Contributor Declaration remain review drafts. Do not remove their banners as an
 engineering shortcut or publish them as operative notices. Resolve the existing
-five remaining disclosures and targeted legal questions in
-[PR #29's publication completion report](legal-publication-completion.md), which
+five remaining disclosures and targeted legal questions documented in
+PR #29's publication completion record (preserved in git history), which
 supersedes earlier legal-status summaries. The effective date is now linked to
 operative release publication; Lark incoming MX and the narrow application
 profiling disclosure are established. Do not reopen those resolved items.

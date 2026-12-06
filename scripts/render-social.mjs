@@ -1,4 +1,4 @@
-// Development-only export; Pages serves the committed SVG and PNG directly.
+// Development-only export; Pages serves the committed PNG directly while the editable SVG lives in assets-src/.
 // Reuse the actual masthead CSS, markup and fonts rather than redrawing its type.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -67,15 +67,17 @@ ${text}
   </g>
 </svg>
 `;
-  const output = new URL('assets/social/', site);
-  await mkdir(output, { recursive: true });
-  await writeFile(new URL('root-archive-og.svg', output), svg);
+  const svgOutput = new URL('../assets-src/', import.meta.url);
+  const pngOutput = new URL('assets/social/', site);
+  await mkdir(svgOutput, { recursive: true });
+  await mkdir(pngOutput, { recursive: true });
+  await writeFile(new URL('root-archive-og.svg', svgOutput), svg);
   await page.setViewportSize({ width: 1200, height: 630 });
   await page.setContent(`<style>html,body{margin:0;width:1200px;height:630px;overflow:hidden}svg{display:block}</style>${svg}`);
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: new URL('root-archive-og.png', output).pathname });
+  await page.screenshot({ path: new URL('root-archive-og.png', pngOutput).pathname });
   console.log(JSON.stringify({ width: 1200, height: 630, scale,
     fonts: masthead.parts.map(({text, family, size, weight}) => ({text, family, size, weight})),
-    svg: new URL('root-archive-og.svg', output).pathname,
-    png: new URL('root-archive-og.png', output).pathname }));
+    svg: new URL('root-archive-og.svg', svgOutput).pathname,
+    png: new URL('root-archive-og.png', pngOutput).pathname }));
 } finally { await browser.close(); }

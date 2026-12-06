@@ -150,7 +150,7 @@ test('all supported file signatures pass; MIME, extension, size and header misma
 });
 
 test('standalone identity marks and favicon preserve the supplied SVG geometry', async () => {
-  const source = await readFile(new URL('../site/assets/brand/source.svg', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../assets-src/brand-source.svg', import.meta.url), 'utf8');
   const hashPath = /<path id="hash" d="([^"]+)"/.exec(source)[1];
   for (const path of ['assets/brand/root.svg','assets/brand/archive.svg','assets/brand/cs.svg',
     'assets/brand/cybersecurity.svg','assets/brand/ai.svg','assets/brand/competitions.svg','favicon.svg']) {
