@@ -1,0 +1,1937 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Data &amp; Security Analytics — root/archive</title>
+  <meta name="description" content="An independent root/archive study guide for Data and Security Analytics, covering Weeks 1–6.">
+  <meta name="theme-color" content="#262229">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="preload" href="/assets/fonts/barlow-semi-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css?v=ux-2">
+  <link rel="stylesheet" href="/guide.css?v=guide-1">
+</head>
+<body class="guide-page">
+  <a class="skip-link" href="#mainContent">Skip to content</a>
+
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="wordmark" href="/" data-guide-home aria-label="root/archive home">
+        <span class="wordmark-root">root</span><span class="wordmark-slash" aria-hidden="true">/</span><span class="wordmark-product">archive</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="/?course=0403272" data-guide-course>Course page</a>
+        <a href="/?view=about" data-guide-about>About root</a>
+        <a class="button button-light" href="#print" data-export-pdf>Export PDF <svg class="arrow-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.5"/></svg></a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="shell guide-shell" id="top">
+    <button type="button" class="button button-secondary toc-toggle" id="tocToggle" aria-expanded="false" aria-controls="tocDrawer">Contents</button>
+    <aside class="sidebar" id="tocDrawer" aria-label="Study guide navigation">
+      <div>
+        <div class="search-box">
+          <input type="search" id="guideSearch" class="search-input" placeholder="Filter topics, code…" aria-label="Filter study guide" autocomplete="off">
+          <button type="button" id="clearSearch" class="search-clear" aria-label="Clear filter">&times;</button>
+        </div>
+        <div id="searchStatus" class="search-status" aria-live="polite">Showing all 6 modules</div>
+      </div>
+
+      <nav aria-label="Guide sections">
+        <div class="nav-section-label">Contents</div>
+        <ul class="nav-list" id="navList">
+          <li><a class="nav-link active" href="#module-1" aria-current="location"><span class="nav-num">01</span><span>Foundations &amp; CPS Case (Wk 1)</span></a></li>
+          <li><a class="nav-link" href="#module-2"><span class="nav-num">02</span><span>Pipeline, Sources &amp; Datasets (Wk 2)</span></a></li>
+          <li><a class="nav-link" href="#module-3"><span class="nav-num">03</span><span>KDD, Preprocessing &amp; Mining (Wk 3)</span></a></li>
+          <li><a class="nav-link" href="#module-4"><span class="nav-num">04</span><span>Classifiers, Ensembles &amp; Regression (Wks 4&ndash;5)</span></a></li>
+          <li><a class="nav-link" href="#module-5"><span class="nav-num">05</span><span>Model Evaluation &amp; Confusion Matrix (Wk 5)</span></a></li>
+          <li><a class="nav-link" href="#module-6"><span class="nav-num">06</span><span>Applied Python: Drebin-215 (Wk 6)</span></a></li>
+        </ul>
+      </nav>
+
+      <div class="sidebar-actions">
+        <button type="button" class="button button-secondary" id="toggleAllDetails" aria-expanded="false">Expand all recall answers</button>
+        <a class="text-button" href="#print" data-export-pdf>Download / print PDF</a>
+      </div>
+    </aside>
+
+    <main class="main-wrap" id="mainContent" tabindex="-1">
+      <div class="print-masthead">
+        <div class="print-masthead-left">
+          <span class="footer-root">root</span><span class="footer-slash">/</span><span class="footer-archive">archive</span>
+        </div>
+        <div class="print-masthead-right">Study guide &bull; Weeks 1&ndash;6</div>
+      </div>
+
+      <a class="back-link" href="/?course=0403272" data-guide-course>&larr; Back to course page</a>
+
+      <section class="editorial-cover" aria-label="Study guide overview">
+        <div class="cover-split">
+          <div class="cover-primary">
+            <p class="eyebrow">0403272 &bull; Study guide &bull; Weeks 1&ndash;6</p>
+            <h1>Data &amp; Security Analytics</h1>
+            <p class="cover-subtitle">Midterm study guide — concepts, traces, and Python walkthrough.</p>
+            <p class="cover-desc">Covers cybersecurity analytics foundations, telemetry pipelines, KDD and preprocessing, supervised and ensemble classifiers, confusion-matrix evaluation, and the Drebin-215 Python implementation.</p>
+          </div>
+          <aside class="publisher-note">
+            <strong>Open to everyone.</strong>
+            Built by students, for the next student.
+          </aside>
+        </div>
+      </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODULE 1: FOUNDATIONS OF DATA & SECURITY ANALYTICS (WEEK 1)           -->
+    <!-- ===================================================================== -->
+    <section class="module-section" id="module-1">
+      <div class="module-header">
+        <div>
+          <span class="module-kicker">Module 01 &bull; Foundations &amp; Course Architecture</span>
+          <h2>Foundations of Data &amp; Security Analytics</h2>
+        </div>
+        <span class="week-pill">Week 1 &bull; Foundations &amp; Applied Case</span>
+      </div>
+
+      <h3>1.1 Core Cybersecurity &amp; Threat Definitions</h3>
+      <div class="grid-2">
+        <div class="info-card blue">
+          <div class="info-card-title">Cybersecurity (Course Definition)</div>
+          <p>Securing <strong>valuable electronic assets</strong> and <strong>physical assets that have electronic access</strong> against unauthorized access. Protected asset classes span personal devices, networked devices, information assets, and infrastructural assets.</p>
+        </div>
+        <div class="info-card">
+          <div class="info-card-title">Cyber Threats &amp; Cyberattacks</div>
+          <p><strong>Cyber threats</strong> are potential mechanisms of compromise; <strong>cyberattacks</strong> are the concrete mechanisms by which security is breached to gain unauthorized access to assets of value.</p>
+        </div>
+      </div>
+
+      <ul>
+        <li><strong>Four Operational Aims of Cybersecurity (Smart Grid Example):</strong>
+          <ol>
+            <li><strong>Prevention:</strong> Deploying firewalls, intrusion detection systems (IDS), vulnerability patching, and employee anti-phishing/social-engineering training.</li>
+            <li><strong>Detection:</strong> Continuous traffic monitoring via IDS and behavioral anomaly analytics (e.g., flagging bursts of failed logins from unfamiliar IPs).</li>
+            <li><strong>Respond:</strong> Executing an Incident Response Plan (isolating compromised segments to stop lateral movement, forensic scoping, blocking malicious traffic in real time).</li>
+            <li><strong>Recover and Restore:</strong> Restoring altered system configurations from clean backups and conducting post-incident reviews to harden policies and controls.</li>
+          </ol>
+        </li>
+        <li><strong>Three Categories of Affected Assets &amp; Interdependence Overlap:</strong>
+          <ul>
+            <li><strong>Personal Assets:</strong> Smartphones, laptops, cloud drives, email, fitness trackers, smart watches/glasses, banking/credit cards, home media/gaming devices.</li>
+            <li><strong>Public Assets:</strong> Smart meters, power grids, sewage controls, nuclear power plants, rail/air traffic systems, traffic lights, citizen databases, government websites, satellites.</li>
+            <li><strong>Corporate Assets:</strong> Customer databases, business websites/applications, corporate networks, emails, off-the-shelf software, intellectual property (IP).</li>
+            <li><strong>Critical Overlap Principle:</strong> Assets are no longer isolated&mdash;corporate IoT sensors deployed on public streets link corporate and public infrastructure, while citizens' personal smartphones connect directly to public smart-city traffic systems.</li>
+          </ul>
+        </li>
+        <li><strong>Five Attacker Motivations &amp; Three Root Causes of Security Risk:</strong>
+          <ul>
+            <li><em>Motivations:</em> (1) Stealing intellectual property, (2) Gaining access to customer data, (3) Making a political statement, (4) Performing cyber espionage, (5) Damaging reputation / making a splash / impeding access to data and applications.</li>
+            <li><em>Why Risks Arise:</em> (1) Applications with complex multi-tier dependencies, (2) Logical errors in software code, (3) Organizational risks across multiple external partners.</li>
+          </ul>
+        </li>
+      </ul>
+
+      <h3>1.2 The Four Pillars of Attaining Security &amp; 3 Analytical Dimensions</h3>
+      <p>Every action, device, and transaction generates telemetry. Sifting through multi-domain incident traces answers <em>why</em> an event occurred, identifies <em>responsible parties</em>, and prevents recurrence via <strong>four core security-analytics pillars</strong>:</p>
+      <div class="grid-4">
+        <div class="info-card indigo">
+          <div class="info-card-title">1. Tracing the Attacks</div>
+          <p>Reconstructing attack paths and lateral movement across logs, hosts, and sessions.</p>
+        </div>
+        <div class="info-card indigo">
+          <div class="info-card-title">2. Predicting Risks</div>
+          <p>Identifying critical systems and high-exposure nodes within network flows before exploitation.</p>
+        </div>
+        <div class="info-card indigo">
+          <div class="info-card-title">3. Predicting Attacks</div>
+          <p>Forecasting imminent or emerging attacks based on historical incident patterns and threat intelligence.</p>
+        </div>
+        <div class="info-card indigo">
+          <div class="info-card-title">4. Identifying Vulnerabilities</div>
+          <p>Mining software code, configurations, and system behavior to uncover exploitable defects.</p>
+        </div>
+      </div>
+      <p><strong>Three Mandatory Dimensions for Analyzing Cyber Traffic:</strong> (1) <strong>Temporal</strong> (separating normal network evolution over time from deviant communication spikes), (2) <strong>Spatial</strong> (pinpointing high-risk source/destination geolocations), and (3) <strong>Human Behavioral / Attack Mechanics</strong> (leveraging invariant misuse patterns shared across physical and cyber breaches) unified inside a <strong>multi-level analytical framework</strong>.</p>
+
+      <h3>1.3 Course Scope Contrast: What This Course IS vs. IS NOT</h3>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable table">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 22%;">Dimension</th>
+              <th style="width: 39%;">What This Course IS (Data &amp; Security Analytics)</th>
+              <th style="width: 39%;">What This Course IS NOT (Traditional Security Ops)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Primary Focus</strong></td>
+              <td><span class="tag-yes">IN SCOPE</span> Data-driven threat hunting, threat detection, anomaly discovery, and behavioral/communication monitoring.</td>
+              <td><span class="tag-no">OUT OF SCOPE</span> Traditional perimeter defense, network engineering, and system administration.</td>
+            </tr>
+            <tr>
+              <td><strong>Analytical Horizon</strong></td>
+              <td><span class="tag-yes">IN SCOPE</span> <strong>Retrospective analysis</strong> (forensic root-cause &amp; attack tracing) and <strong>prospective analysis</strong> (predicting risks/attacks to prevent future breaches).</td>
+              <td><span class="tag-no">OUT OF SCOPE</span> Manual firewall rule configuration, router/switch setup, and web server management.</td>
+            </tr>
+            <tr>
+              <td><strong>Vulnerability &amp; Control Handling</strong></td>
+              <td><span class="tag-yes">IN SCOPE</span> Discovering knowledge about vulnerabilities by mining code/logs and designing robust access control rules from historical usage data.</td>
+              <td><span class="tag-no">OUT OF SCOPE</span> Applying software patches or manually hardening OS/server configurations.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="info-card">
+        <div class="info-card-title">Full Course Roadmap (6 Core Tracks)</div>
+        <p style="margin-bottom:0;">Beyond the Weeks 1&ndash;6 foundations, the full course spans six connected modules: <strong>(1)</strong> Introduction to Data Analytics, <strong>(2)</strong> Cybersecurity Incident Data Analytics, <strong>(3)</strong> Fraud Detection, <strong>(4)</strong> Communication Monitoring, <strong>(5)</strong> Social Effects of Population Growth, and <strong>(6)</strong> Big Data, Surveillance &amp; Behavioral Prediction&mdash;all grounded in ethical and legal considerations.</p>
+      </div>
+
+      <h3>1.4 Four Subareas of Cybersecurity &amp; Big Data 5 Vs</h3>
+      <div class="grid-2">
+        <div class="info-card">
+          <div class="info-card-title">01. Network Security</div>
+          <p><strong>Analytics Role:</strong> Analyzes network traffic, IP addresses, and connection logs to spot anomalous flows.<br /><strong>Applied Example:</strong> Detecting a sudden surge of thousands of unusual login requests and alerting SOC analysts.</p>
+        </div>
+        <div class="info-card">
+          <div class="info-card-title">02. Cyberphysical Security (CPS / ICS)</div>
+          <p><strong>Analytics Role:</strong> Analyzes telemetry from physical devices, sensors, machines, and Industrial Control Systems (ICS).<br /><strong>Applied Example:</strong> In a smart factory, detecting abnormal machine temperatures or anomalous PLC commands indicating hardware failure or cyber sabotage.</p>
+        </div>
+        <div class="info-card">
+          <div class="info-card-title">03. Data and Information Security</div>
+          <p><strong>Analytics Role:</strong> Protects databases and sensitive information repositories by monitoring access patterns, connection logs, and unauthorized query/login bursts.</p>
+        </div>
+        <div class="info-card">
+          <div class="info-card-title">04. Application Security</div>
+          <p><strong>Analytics Role:</strong> Examines application logs, user behavior, and error patterns to uncover software vulnerabilities and exploitation.<br /><strong>Applied Example:</strong> Flagging repeated attempts to access restricted pages in an online banking application.</p>
+        </div>
+      </div>
+
+      <p><strong>The 5 Vs of Big Data in Security Analytics:</strong></p>
+      <ul>
+        <li><strong>Volume:</strong> Massive datasets generated continuously across endpoints, sensors, and packets.</li>
+        <li><strong>Velocity:</strong> Rapid generation and ingestion rate requiring near-real-time stream processing.</li>
+        <li><strong>Variety:</strong> Heterogeneous formats (structured logs, unstructured text, binary PCAPs, sensor time-series, graphs).</li>
+        <li><strong>Veracity:</strong> Data trustworthiness, noise/packet loss, and extracting valid findings amid complex operational environments.</li>
+        <li><strong>Venue:</strong> Distributed locations where data originates and shifts (edge factory gateways, cloud servers, mobile endpoints, public infrastructure).</li>
+      </ul>
+
+      <!-- DIAGRAM 1: CYBERSECURITY ANALYTICS ECOSYSTEM -->
+      <div class="svg-card">
+        <div class="svg-caption">
+          <span class="svg-title">Figure 1.1 &mdash; Cybersecurity Analytics Ecosystem &amp; Dual-Horizon Defense Loop</span>
+          <span class="svg-tag">Module 1 &bull; Custom SVG</span>
+        </div>
+        <div class="svg-scroll" tabindex="0" role="region" aria-label="Cybersecurity Analytics Ecosystem Diagram">
+        <svg viewBox="0 0 880 390" width="100%" preserveAspectRatio="xMidYMid meet" style="max-width: 880px;" role="img" aria-label="Cybersecurity Analytics Ecosystem Diagram">
+          <title>Cybersecurity Analytics Ecosystem Diagram</title>
+          <defs>
+            <marker id="arrowBlue1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#EE8B73" />
+            </marker>
+            <marker id="arrowIndigo1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#62535F" />
+            </marker>
+            <marker id="arrowEmerald1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#718674" />
+            </marker>
+          </defs>
+
+          <!-- Background Zone: Defense Loop (Left) -->
+          <rect x="16" y="20" width="250" height="350" rx="12" fill="#F7F8F2" stroke="#D9D2C9" stroke-width="1.5" />
+          <text x="141" y="45" text-anchor="middle" font-size="13" font-weight="800" fill="#262229">Dual-Horizon Analytics Loop</text>
+
+          <rect x="34" y="65" width="214" height="78" rx="8" fill="#F1EBEF" stroke="#62535F" stroke-width="1.5" />
+          <text x="141" y="88" text-anchor="middle" font-size="12" font-weight="800" fill="#514350">Retrospective Analysis</text>
+          <text x="141" y="106" text-anchor="middle" font-size="12" fill="#514B50">Trace attacks &amp; root cause</text>
+          <text x="141" y="124" text-anchor="middle" font-size="12" fill="#514B50">Mine historical logs &amp; code</text>
+
+          <rect x="34" y="245" width="214" height="78" rx="8" fill="#EDF2EA" stroke="#718674" stroke-width="1.5" />
+          <text x="141" y="268" text-anchor="middle" font-size="12" font-weight="800" fill="#3D5442">Prospective Analysis</text>
+          <text x="141" y="286" text-anchor="middle" font-size="12" fill="#514B50">Predict risks &amp; future attacks</text>
+          <text x="141" y="304" text-anchor="middle" font-size="12" fill="#514B50">Harden access control rules</text>
+
+          <!-- Loop Arrows -->
+          <path d="M 195 143 C 225 180, 225 208, 195 245" fill="none" stroke="#62535F" stroke-width="2" marker-end="url(#arrowIndigo1)" />
+          <text x="233" y="198" text-anchor="middle" font-size="12" font-weight="700" fill="#62535F">Insights</text>
+
+          <path d="M 87 245 C 57 208, 57 180, 87 143" fill="none" stroke="#718674" stroke-width="2" marker-end="url(#arrowEmerald1)" />
+          <text x="48" y="198" text-anchor="middle" font-size="12" font-weight="700" fill="#3D5442">Feedback</text>
+
+          <!-- Central Hub: Data Analytics -->
+          <circle cx="430" cy="195" r="78" fill="#262229" stroke="#F4B5A3" stroke-width="3" />
+          <text x="430" y="182" text-anchor="middle" font-size="15" font-weight="800" fill="#FFFDF9">DATA</text>
+          <text x="430" y="201" text-anchor="middle" font-size="15" font-weight="800" fill="#F4B5A3">ANALYTICS</text>
+          <text x="430" y="222" text-anchor="middle" font-size="12" fill="#D9D2C9">5 Vs &bull; 4 Pillars</text>
+
+          <!-- Connector between Loop and Hub -->
+          <line x1="266" y1="195" x2="346" y2="195" stroke="#EE8B73" stroke-width="2.5" marker-end="url(#arrowBlue1)" marker-start="url(#arrowBlue1)" />
+
+          <!-- Branching Arrows to 4 Subareas -->
+          <path d="M 505 162 L 592 68" fill="none" stroke="#EE8B73" stroke-width="2.2" marker-end="url(#arrowBlue1)" />
+          <path d="M 508 184 L 592 152" fill="none" stroke="#EE8B73" stroke-width="2.2" marker-end="url(#arrowBlue1)" />
+          <path d="M 508 206 L 592 238" fill="none" stroke="#EE8B73" stroke-width="2.2" marker-end="url(#arrowBlue1)" />
+          <path d="M 505 228 L 592 322" fill="none" stroke="#EE8B73" stroke-width="2.2" marker-end="url(#arrowBlue1)" />
+
+          <!-- 4 Subarea Cards (Right) -->
+          <rect x="600" y="28" width="262" height="72" rx="9" fill="#FBE9E3" stroke="#EE8B73" stroke-width="1.6" />
+          <text x="616" y="51" font-size="13" font-weight="800" fill="#51404A">01. Network Security</text>
+          <text x="616" y="70" font-size="12" fill="#514B50">IP flows, traffic spikes &amp; login bursts</text>
+          <text x="616" y="87" font-size="12" fill="#51574E">e.g., 1,000s of abnormal login requests</text>
+
+          <rect x="600" y="114" width="262" height="72" rx="9" fill="#F1EBEF" stroke="#62535F" stroke-width="1.6" />
+          <text x="616" y="137" font-size="13" font-weight="800" fill="#514350">02. Cyberphysical Security (CPS)</text>
+          <text x="616" y="156" font-size="12" fill="#514B50">Sensors, PLCs, SCADA &amp; smart factories</text>
+          <text x="616" y="173" font-size="12" fill="#51574E">e.g., Temp anomalies &amp; rogue commands</text>
+
+          <rect x="600" y="200" width="262" height="72" rx="9" fill="#F9F2E4" stroke="#BC9253" stroke-width="1.6" />
+          <text x="616" y="223" font-size="13" font-weight="800" fill="#694E24">03. Data &amp; Info Security</text>
+          <text x="616" y="242" font-size="12" fill="#514B50">Protecting critical data &amp; access logs</text>
+          <text x="616" y="259" font-size="12" fill="#51574E">e.g., Exfiltration &amp; anomalous DB queries</text>
+
+          <rect x="600" y="286" width="262" height="72" rx="9" fill="#EDF2EA" stroke="#718674" stroke-width="1.6" />
+          <text x="616" y="309" font-size="13" font-weight="800" fill="#3D5442">04. Application Security</text>
+          <text x="616" y="328" font-size="12" fill="#514B50">App logs, error patterns &amp; user behavior</text>
+          <text x="616" y="345" font-size="12" fill="#51574E">e.g., Repeated restricted-page access</text>
+        </svg>
+        </div>
+      </div>
+
+      <h3>1.5 Applied Case Study: Smart Manufacturing CPS Cybersecurity Data</h3>
+      <div class="worked-box">
+        <div class="worked-badge">Case Architecture &bull; Smart Manufacturing CPS</div>
+        <p><strong>End-to-End 6-Stage CPS Telemetry Pipeline:</strong></p>
+        <ol>
+          <li><strong>CPS Environment &amp; 6 Source Layers:</strong> <em>Industrial Network</em> (traffic, firewall/IDS, switch/router logs), <em>SCADA/HMI</em> (user logins, operator actions), <em>Engineering Workstation</em> (file/software changes, privileged access), <em>Sensors</em> (temperature, pressure, vibration), <em>PLC/Controller</em> (control commands, config changes, operating modes), and <em>Industrial Robot/Machine</em> (machine status, safety/error logs) + IP/OT cameras.</li>
+          <li><strong>Data Acquisition:</strong> Collection agents (Syslog, SNMP, Modbus collector, OPC UA adapter, APIs) pull heterogeneous OT/IT events.</li>
+          <li><strong>Edge Gateway &amp; Secure Transmission:</strong> Factory-site <strong>Edge Gateway/Collector</strong> performs <strong>protocol conversion</strong> (Modbus, OPC UA, MQTT, Syslog), filtering/aggregation, and local buffering before forwarding over encrypted channels (<strong>TLS/SSL, VPN, MQTT/Kafka, HTTPS/REST API</strong>).</li>
+          <li><strong>Centralized SIEM / Security Data Lake Storage:</strong> Integrates <em>Log storage</em> (Elasticsearch), <em>Time-series DB</em> (InfluxDB), <em>Packet capture storage</em> (PCAP), and <em>Asset metadata DB</em> with high ingestion rate, retention/backup, and access control.</li>
+          <li><strong>Data Preparation Pipeline:</strong> (a) Data cleaning (remove noise/duplicates, handle missing values, parse formats) &rarr; (b) <strong>Time alignment</strong> (synchronize timestamps across OT/IT clocks) &rarr; (c) <strong>Data enrichment</strong> (device criticality, IP-to-asset mapping, threat intel IoCs) &rarr; (d) <strong>Feature extraction</strong> (traffic rate/entropy, failed login counts, command sequences, temperature trends) &rarr; (e) Unified analysis-ready dataset.</li>
+          <li><strong>Cyber-Physical Correlation Insight:</strong> Correlating IT failed-login bursts (10:25&ndash;10:35) with OT physical sensor spikes (machine temperature rising from 50&deg;C to &gt;70&deg;C) reveals a multi-stage cyber-physical attack that single-domain monitoring would miss.</li>
+        </ol>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="CPS Activity Summary Table" style="margin-bottom:0.2rem;">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 24%;">Data Source</th>
+                <th style="width: 38%;">Cybersecurity Data</th>
+                <th style="width: 38%;">Analytics Objective</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Industrial Network</strong></td>
+                <td>Network traffic, firewall/IDS alerts, switch/router logs</td>
+                <td>Detect traffic volume anomalies, scans, and lateral movement</td>
+              </tr>
+              <tr>
+                <td><strong>SCADA / HMI &amp; Engineering Workstation</strong></td>
+                <td>User login events, operator actions, file/software changes, privileged access logs</td>
+                <td>Spot unauthorized access, failed login bursts, and rogue configuration edits</td>
+              </tr>
+              <tr>
+                <td><strong>PLCs / Controllers</strong></td>
+                <td>Control command logs, operating mode shifts, diagnostics</td>
+                <td>Identify unauthorized or out-of-sequence industrial commands</td>
+              </tr>
+              <tr>
+                <td><strong>Sensors, Robots &amp; IP/OT Cameras</strong></td>
+                <td>Temperature, pressure, vibration, safety/error logs, camera access logs</td>
+                <td>Correlate physical anomalies (e.g., overheating) with cyber events</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ACTIVE RECALL CHECKPOINTS: MODULE 1 -->
+      <div class="recall-section">
+        <div class="recall-banner">Active Recall Checkpoints &mdash; Module 1</div>
+        <details class="recall-card">
+          <summary>Q1.1: Distinguish between retrospective and prospective cybersecurity analytics, and contrast this course's scope with traditional perimeter security.</summary>
+          <div class="recall-answer">
+            <strong>Retrospective analytics</strong> investigates past incidents to trace attack paths, identify responsible parties, and uncover root causes from logs and traffic dumps. <strong>Prospective analytics</strong> models historical patterns and network flows to predict risks, forecast future attacks, and harden access controls before breaches occur. Unlike traditional security ops (configuring firewalls, setting up networks, managing web servers, patching bugs), this course focuses on mining data to hunt threats, detect anomalies, discover vulnerabilities, and prevent future attacks.
+          </div>
+        </details>
+        <details class="recall-card">
+          <summary>Q1.2: Why is an Edge Gateway critical in a Cyber-Physical System (CPS) data collection architecture?</summary>
+          <div class="recall-answer">
+            Industrial OT environments use specialized protocols (Modbus, OPC UA) alongside IT protocols (Syslog, MQTT) and require low-latency reliability. The factory-site <strong>Edge Gateway</strong> performs protocol conversion, local buffering against network drops, data filtering/aggregation, and encrypted transmission (TLS/SSL, VPN) into the enterprise SIEM or Security Data Lake.
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODULE 2: ANALYTICS PIPELINE, DATA SOURCES & DATASETS (WEEK 2)        -->
+    <!-- ===================================================================== -->
+    <section class="module-section" id="module-2">
+      <div class="module-header">
+        <div>
+          <span class="module-kicker">Module 02 &bull; Telemetry Architecture &amp; Benchmark Repositories</span>
+          <h2>The Security Analytics Pipeline, Data Sources &amp; Datasets</h2>
+        </div>
+        <span class="week-pill">Week 2 &bull; Pipeline &amp; Benchmarks</span>
+      </div>
+
+      <h3>2.1 The 4-Step Analytics Process in Cybersecurity</h3>
+      <p>Building on the four analytical modes (<strong>Descriptive</strong>, <strong>Diagnostic</strong>, <strong>Predictive</strong>, and <strong>Prescriptive</strong> analytics), A four-stage operational pipeline for cybersecurity is:</p>
+      <div class="grid-4">
+        <div class="info-card blue">
+          <div class="info-card-title">Step 1: Data Collection</div>
+          <p>Gathering multi-source security telemetry: system/firewall/IDS <strong>logs</strong>, <strong>network traffic</strong> (headers &amp; payloads), and <strong>authentication records</strong>.</p>
+        </div>
+        <div class="info-card indigo">
+          <div class="info-card-title">Step 2: Data Preprocessing</div>
+          <p><strong>Clean, normalize, and preprocess</strong> raw, noisy, heterogeneous security logs into structured feature vectors usable by algorithms.</p>
+        </div>
+        <div class="info-card emerald">
+          <div class="info-card-title">Step 3: Modeling &amp; Analysis</div>
+          <p>Applying ML models suited to security: <strong>Decision Trees</strong>, <strong>Neural Networks</strong>, and <strong>Clustering</strong> (enabling Anomaly Detection, Behavioral Analytics, Predictive Analytics &amp; Threat Intel).</p>
+        </div>
+        <div class="info-card amber">
+          <div class="info-card-title">Step 4: Visualization &amp; Reporting</div>
+          <p>Rendering interactive SOC dashboards, alert timelines, and network communication graphs to drive timely human security decisions.</p>
+        </div>
+      </div>
+
+      <h3>2.2 Sources of Cybersecurity Data (Three-Question Framework)</h3>
+      <p>Every cybersecurity dataset source is evaluated along three canonical questions: <strong>(a) What is the data?</strong> &bull; <strong>(b) What is an example of its use in literature/operations?</strong> &bull; <strong>(c) What type of detection can it be used for?</strong></p>
+
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable table">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 19%;">Source Category</th>
+              <th style="width: 34%;">(a) What Is the Data?</th>
+              <th style="width: 24%;">(b) Operational / Literature Example</th>
+              <th style="width: 23%;">(c) Type of Detection</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. Log Data</strong></td>
+              <td>Timestamped event records from security/system components: <strong>IDS logs</strong> (alerts, signature ID, severity), <strong>keystroke logs</strong> (key-down/up, timing), <strong>router logs</strong> (interface status, routing-table changes, DHCP), <strong>web server logs</strong> (Apache/Nginx URLs, HTTP status, user-agent), <strong>firewall logs</strong> (allow/deny, rule ID), and <strong>Windows crash/event logs</strong>.</td>
+              <td>Analyzing Apache access logs for repeated HTTP 401/403 status codes; auditing historical router tables; authorized keystroke cadence profiling.</td>
+              <td>Brute-force login attacks, SQLi/XSS web probes, port scanning, route hijacking, insider misuse, and crash-inducing exploits.</td>
+            </tr>
+            <tr>
+              <td><strong>2. Network-Related Data</strong><br /><em>(Payload &amp; Topology Graphs)</em></td>
+              <td>Computer networks, sensor networks, and CPS traffic captured via packet sniffers (e.g., <strong>Wireshark</strong>):<br />&bull; <strong>Header info</strong> (Src/Dst IP, ports, protocol) mapped into a <strong>communication graph</strong> where <strong>IPs = vertices</strong> and <strong>exchanges = edges</strong>.<br />&bull; <strong>Raw payload</strong> (actual transmitted content, e.g., HTTP body).</td>
+              <td>Exporting Wireshark packet captures to CSV (<code>network_data.csv</code>) to build IP topology graphs; regex/keyword scanning over packet payloads or browser cache.</td>
+              <td>Botnet C2 hubs &amp; lateral movement (via graph centrality/PageRank), payload-embedded malware/virus signatures, and volumetric traffic anomalies.</td>
+            </tr>
+            <tr>
+              <td><strong>3. Application-Related Data</strong><br /><em>(Domain, OS, Access &amp; Vuln Data)</em></td>
+              <td>Domain-specific asset-protection records (e-commerce orders, portal clicks, power-grid telemetry), <strong>User System Data</strong> (process resident memory, CPU time, kernel modules, registry edits), <strong>Access Control Data</strong>, <strong>Eye-Tracker Data</strong>, and <strong>Vulnerability Data</strong>.</td>
+              <td>Monitoring active process resident memory spikes or Windows registry modifications; role mining on enterprise access logs; OS vulnerability trend studies.</td>
+              <td>Insider threat data staging (abnormal memory spikes), privilege abuse, unauthorized registry persistence, and software exploitability forecasting.</td>
+            </tr>
+            <tr>
+              <td><strong>4. Social Media-Related Data</strong></td>
+              <td>User-data-driven platform telemetry (e.g., Facebook) where revenue relies on user-data access and usage monitoring.</td>
+              <td>Behavioral usage profiling and User Behavior Analytics (UBA) across social communication streams.</td>
+              <td>Automated bot/spammer accounts, coordinated disinformation/fake news campaigns, and anomalous user behavioral shifts.</td>
+            </tr>
+            <tr>
+              <td><strong>5. E-Commerce &amp; Portal Data</strong></td>
+              <td><strong>E-commerce</strong> (e.g., Amazon): usage- and product-delivery-based data.<br /><strong>Portals</strong> (e.g., Yahoo): user-data-driven platforms heavily reliant on targeted advertising based on what users view and use most.</td>
+              <td>Tracking order/fulfillment anomalies, account takeover on storefronts, and click/ad-targeting abuse on web portals.</td>
+              <td>Payment/order fraud, credential stuffing, click fraud, and abnormal account activity.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p><strong>Domain Monitoring Principle:</strong> Across all data sources, the level of data monitoring and management varies directly with the level of <strong>prevention, detection, or recovery</strong> expected in that domain.</p>
+
+      <h4>Detailed Reference: The 5 Log Data Types &amp; Additional Telemetry Sources</h4>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Five Log Data Types Reference">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 18%;">Log Type</th>
+              <th style="width: 44%;">Key Collected Fields</th>
+              <th style="width: 38%;">Analytics Applications &amp; Caveats</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. IDS Logs</strong></td>
+              <td>Timestamp, Src/Dst IP, Src/Dst ports, protocol (TCP/UDP/ICMP), alert name &amp; signature ID, severity level &amp; action taken, packet/byte count.</td>
+              <td>Detect attack patterns, identify frequently targeted servers, measure alert frequency, and prioritize incidents by severity.</td>
+            </tr>
+            <tr>
+              <td><strong>2. Keystroke Logs</strong></td>
+              <td>Event timestamp, key event type (<code>key-down</code> / <code>key-up</code>), key code/category, authorized app/window context, duration &amp; typing frequency, session ID.</td>
+              <td>Measure typing cadence, flag abnormal input rates, and investigate unauthorized monitoring. <em>Privacy safeguard:</em> exposes passwords/messages, so strict authorization is required.</td>
+            </tr>
+            <tr>
+              <td><strong>3. Router Logs</strong></td>
+              <td>Connection timestamp, interface status (<code>up/down</code>), Src/Dst IPs, bytes/packets transferred, routing-table changes, DHCP leases, failed connections/errors.</td>
+              <td>Detect outages, unusual traffic volumes, and recurring connectivity faults; compare against a historical route knowledge base to spot <strong>traffic hijacking and bogus routes</strong>.</td>
+            </tr>
+            <tr>
+              <td><strong>4. Web Server Logs</strong></td>
+              <td>Request timestamp, client IP, requested URL/resource, HTTP method (<code>GET</code>/<code>POST</code>/<code>DELETE</code>), HTTP status code, response size, user-agent, duration &amp; referrer (Apache/Nginx).</td>
+              <td>Detect repeated failed logins, suspicious URL probes, traffic anomalies, website performance drops, and web attacks.</td>
+            </tr>
+            <tr>
+              <td><strong>5. Firewall Logs</strong></td>
+              <td>Timestamp, Src/Dst IPs &amp; ports, protocol, <code>allow</code>/<code>deny</code> decision, firewall rule ID, duration &amp; byte counts, threat category (if supported).</td>
+              <td>Spot repeated blocked connections, detect port scanning, evaluate policy effectiveness, and investigate unauthorized access attempts.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid-2">
+        <div class="info-card">
+          <div class="info-card-title">Payload Access &amp; User System Telemetry</div>
+          <ul style="margin-bottom:0;">
+            <li><strong>Browser Cache:</strong> For web-based traffic, the client-side browser cache provides a second way (alongside Wireshark) to inspect raw payload content.</li>
+            <li><strong>Insider Threat Fusion:</strong> Spikes in active process <strong>resident memory</strong> (processing large data volumes), <strong>CPU time</strong>, kernel modules, and registry edits are especially effective for insider-threat detection when combined with <strong>user stress-level sensors</strong> and log datasets.</li>
+          </ul>
+        </div>
+        <div class="info-card">
+          <div class="info-card-title">Access Control, Eye-Tracker &amp; Vulnerability Data</div>
+          <ul style="margin-bottom:0;">
+            <li><strong>Access Control Data:</strong> Enables <em>role mining</em> to build tighter, more robust least-privilege roles.</li>
+            <li><strong>Eye-Tracker Data:</strong> Captures screen gaze to evaluate user engagement, preferences, and placement of critical interface items.</li>
+            <li><strong>Vulnerability Data:</strong> Tracks software defects/bugs across operating systems to uncover trends and measure defense strength.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="info-card blue">
+        <div class="info-card-title">Network Graph Metrics (Node-Level vs. Network-Level)</div>
+        <ul>
+          <li><strong>Graph Construction:</strong> Source IP and Destination IP addresses become <strong>vertices (V)</strong>; packet/session exchanges between them form <strong>edges (E)</strong>.</li>
+          <li><strong>Node-Level Metrics:</strong> <strong>Centrality</strong> (degree/betweenness/closeness importance of a host) and <strong>PageRank</strong> (recursive influence/activity score identifying high-activity or critical servers/C2 nodes).</li>
+          <li><strong>Network-Level Metrics:</strong> <strong>Diameter</strong> (longest shortest-path between any two IP nodes, measuring traversal hop span) and <strong>Density</strong> (ratio of observed edges to maximum possible edges, tracking network connectivity and predicting future network evolution).</li>
+        </ul>
+      </div>
+
+      <!-- DIAGRAM 2: 4-STEP PIPELINE & IP GRAPH MODEL -->
+      <div class="svg-card">
+        <div class="svg-caption">
+          <span class="svg-title">Figure 2.1 &mdash; 4-Step Security Analytics Pipeline &amp; Wireshark IP Graph Transformation</span>
+          <span class="svg-tag">Module 2 &bull; Custom SVG</span>
+        </div>
+        <div class="svg-scroll" tabindex="0" role="region" aria-label="4-Step Security Analytics Pipeline and IP Communication Graph">
+        <svg viewBox="0 0 880 410" width="100%" preserveAspectRatio="xMidYMid meet" style="max-width: 880px;" role="img" aria-label="4-Step Security Analytics Pipeline and IP Communication Graph">
+          <title>4-Step Security Analytics Pipeline and IP Communication Graph</title>
+          <defs>
+            <marker id="arrowPipe2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#EE8B73" />
+            </marker>
+            <marker id="arrowEdge2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#746C72" />
+            </marker>
+          </defs>
+
+          <!-- Top Row: 4-Step Pipeline -->
+          <text x="20" y="26" font-size="13" font-weight="800" fill="#262229">A. Four-Step Cybersecurity Analytics Process</text>
+
+          <rect x="20" y="40" width="185" height="84" rx="9" fill="#FBE9E3" stroke="#EE8B73" stroke-width="1.6" />
+          <text x="112" y="62" text-anchor="middle" font-size="12" font-weight="800" fill="#51404A">1. Data Collection</text>
+          <text x="112" y="81" text-anchor="middle" font-size="12" fill="#514B50">IDS/Firewall/Web Logs</text>
+          <text x="112" y="98" text-anchor="middle" font-size="12" fill="#514B50">Traffic &amp; Auth Records</text>
+
+          <line x1="205" y1="82" x2="233" y2="82" stroke="#EE8B73" stroke-width="2.2" marker-end="url(#arrowPipe2)" />
+
+          <rect x="240" y="40" width="185" height="84" rx="9" fill="#F1EBEF" stroke="#62535F" stroke-width="1.6" />
+          <text x="332" y="62" text-anchor="middle" font-size="12" font-weight="800" fill="#514350">2. Preprocessing</text>
+          <text x="332" y="81" text-anchor="middle" font-size="12" fill="#514B50">Clean Missing &amp; Noise</text>
+          <text x="332" y="98" text-anchor="middle" font-size="12" fill="#514B50">Normalize &amp; Extract Graph</text>
+
+          <line x1="425" y1="82" x2="453" y2="82" stroke="#EE8B73" stroke-width="2.2" marker-end="url(#arrowPipe2)" />
+
+          <rect x="460" y="40" width="185" height="84" rx="9" fill="#EDF2EA" stroke="#718674" stroke-width="1.6" />
+          <text x="552" y="62" text-anchor="middle" font-size="12" font-weight="800" fill="#3D5442">3. Modeling &amp; Analysis</text>
+          <text x="552" y="81" text-anchor="middle" font-size="12" fill="#514B50">Decision Trees, SVM,</text>
+          <text x="552" y="98" text-anchor="middle" font-size="12" fill="#514B50">Neural Nets &amp; Clustering</text>
+
+          <line x1="645" y1="82" x2="673" y2="82" stroke="#EE8B73" stroke-width="2.2" marker-end="url(#arrowPipe2)" />
+
+          <rect x="680" y="40" width="180" height="84" rx="9" fill="#F9F2E4" stroke="#BC9253" stroke-width="1.6" />
+          <text x="770" y="62" text-anchor="middle" font-size="12" font-weight="800" fill="#694E24">4. Visualization</text>
+          <text x="770" y="81" text-anchor="middle" font-size="12" fill="#514B50">SOC Dashboards &amp; Alerts</text>
+          <text x="770" y="98" text-anchor="middle" font-size="12" fill="#514B50">Support Incident Decisions</text>
+
+          <!-- Divider -->
+          <line x1="20" y1="145" x2="860" y2="145" stroke="#D9D2C9" stroke-width="1.5" stroke-dasharray="5,5" />
+
+          <!-- Bottom Row: Wireshark PCAP -> IP Communication Graph -->
+          <text x="20" y="170" font-size="13" font-weight="800" fill="#262229">B. Network Topology Graph Construction (Wireshark Headers &rarr; Graph G = (V, E))</text>
+
+          <!-- Left Box: Wireshark Table -->
+          <rect x="20" y="185" width="320" height="205" rx="10" fill="#F7F8F2" stroke="#B4AEB1" stroke-width="1.5" />
+          <text x="180" y="208" text-anchor="middle" font-size="12" font-weight="800" fill="#262229">Wireshark Packet Header Dump (CSV)</text>
+          <line x1="32" y1="218" x2="328" y2="218" stroke="#D9D2C9" stroke-width="1" />
+          <text x="36" y="238" font-size="12" font-weight="700" fill="#982F22">Src IP &rarr; Dst IP | Proto | Port</text>
+          <text x="36" y="260" font-size="12" fill="#514B50">192.168.1.31 &rarr; 192.168.0.20 | TCP:80</text>
+          <text x="36" y="281" font-size="12" fill="#514B50">192.168.1.30 &rarr; 192.168.0.20 | TCP:443</text>
+          <text x="36" y="302" font-size="12" fill="#514B50">192.168.1.30 &rarr; 192.168.1.28 | TCP:22</text>
+          <text x="36" y="323" font-size="12" fill="#514B50">192.168.1.30 &rarr; 192.168.0.6  | TCP:445</text>
+          <rect x="36" y="340" width="288" height="38" rx="6" fill="#FBE9E3" />
+          <text x="180" y="363" text-anchor="middle" font-size="12" font-weight="700" fill="#51404A">IPs = Vertices (V) &bull; Flows = Edges (E)</text>
+
+          <!-- Arrow to Graph -->
+          <line x1="344" y1="288" x2="386" y2="288" stroke="#EE8B73" stroke-width="2.5" marker-end="url(#arrowPipe2)" />
+
+          <!-- Right Box: Graph Topology + Metrics -->
+          <rect x="394" y="185" width="466" height="205" rx="10" fill="#FFFDF9" stroke="#EE8B73" stroke-width="1.5" />
+
+          <!-- Edges -->
+          <line x1="465" y1="235" x2="545" y2="285" stroke="#746C72" stroke-width="2" marker-end="url(#arrowEdge2)" />
+          <line x1="655" y1="285" x2="565" y2="285" stroke="#B36F79" stroke-width="2.2" marker-end="url(#arrowEdge2)" />
+          <line x1="665" y1="272" x2="725" y2="225" stroke="#B36F79" stroke-width="2" marker-end="url(#arrowEdge2)" />
+          <line x1="665" y1="300" x2="725" y2="345" stroke="#B36F79" stroke-width="2" marker-end="url(#arrowEdge2)" />
+          <line x1="545" y1="300" x2="465" y2="348" stroke="#746C72" stroke-width="2" marker-end="url(#arrowEdge2)" />
+
+          <!-- Vertices -->
+          <circle cx="452" cy="228" r="14" fill="#EE8B73" />
+          <text x="452" y="208" text-anchor="middle" font-size="12" font-weight="700" fill="#262229">192.168.1.31</text>
+
+          <circle cx="552" cy="288" r="16" fill="#718674" />
+          <text x="552" y="320" text-anchor="middle" font-size="12" font-weight="700" fill="#3D5442">192.168.0.20</text>
+
+          <circle cx="668" cy="288" r="18" fill="#B36F79" />
+          <text x="668" y="262" text-anchor="middle" font-size="12" font-weight="800" fill="#74484D">192.168.1.30 (Hub)</text>
+
+          <circle cx="736" cy="218" r="13" fill="#718674" />
+          <text x="795" y="222" text-anchor="middle" font-size="12" fill="#514B50">192.168.0.6</text>
+
+          <circle cx="736" cy="352" r="13" fill="#EE8B73" />
+          <text x="795" y="356" text-anchor="middle" font-size="12" fill="#514B50">192.168.1.28</text>
+
+          <circle cx="452" cy="354" r="13" fill="#EE8B73" />
+          <text x="452" y="381" text-anchor="middle" font-size="12" fill="#514B50">192.168.1.22</text>
+
+          <!-- Metrics Callout Badge -->
+          <rect x="570" y="336" width="145" height="46" rx="6" fill="#F1EBEF" stroke="#62535F" stroke-width="1" />
+          <text x="642" y="354" text-anchor="middle" font-size="12" font-weight="800" fill="#514350">Node: Centrality, PageRank</text>
+          <text x="642" y="372" text-anchor="middle" font-size="12" font-weight="700" fill="#62535F">Net: Diameter, Density</text>
+        </svg>
+        </div>
+      </div>
+
+      <h3>2.3 Applied Benchmark Reference: Public Cybersecurity Datasets</h3>
+      <div class="worked-box">
+        <div class="worked-badge">Benchmark Standards &bull; Dataset Discovery &amp; Evaluation</div>
+        <p><strong>Four Canonical Public Dataset Repositories:</strong></p>
+        <ol>
+          <li><strong>Canadian Institute for Cybersecurity (CIC):</strong> University of New Brunswick benchmark datasets (e.g., CIC-IDS2017, CSE-CIC-IDS2018, CIC-DDoS2019, CIC-AndMal).</li>
+          <li><strong>UCI Machine Learning Repository:</strong> Classic benchmark tabular datasets (e.g., KDD Cup 99, NSL-KDD, phishing/spam datasets).</li>
+          <li><strong>Zenodo:</strong> Open-access scientific repository hosting peer-reviewed IoT, ICS/CPS, and malware datasets (including Drebin-215 distributions).</li>
+          <li><strong>Kaggle:</strong> Community data science platform hosting curated network intrusion, credit-card fraud, and malware classification datasets.</li>
+        </ol>
+        <p><strong>Seven Mandatory Dataset Evaluation Attributes (Required for Every Nominated Dataset):</strong></p>
+        <div class="grid-4">
+          <div class="info-card"><strong>1. Dataset Name</strong><br />Official benchmark title &amp; version.</div>
+          <div class="info-card"><strong>2. Feature Count</strong><br />Number of columns / predictors.</div>
+          <div class="info-card"><strong>3. Record Count</strong><br />Total instances / rows / flows.</div>
+          <div class="info-card"><strong>4. Publication Year</strong><br />Reflects modern vs. legacy threat relevance.</div>
+          <div class="info-card"><strong>5. Dataset Domain</strong><br />Network IDS, IoT, Industrial CPS, Malware, Automotive.</div>
+          <div class="info-card"><strong>6. Attack Types</strong><br />DDoS, Brute Force, Botnet, SQLi, Ransomware, etc.</div>
+          <div class="info-card"><strong>7. Official URL</strong><br />Direct link to primary documentation/metadata.</div>
+        </div>
+        <p><strong>Activity Deliverable Structure &amp; ML-IDS Selection Criteria:</strong> Activity 1 requires nominating <strong>10 public cybersecurity datasets</strong> across the repositories (at least two per website), documenting all seven attributes above, and justifying <strong>3 recommended datasets</strong> for ML-based Intrusion Detection Systems by prioritizing: (1) <em>recent publication year</em> reflecting modern encrypted/application-layer attacks, (2) <em>diverse, well-labeled attack taxonomy</em> with realistic benign-to-attack ratios, and (3) <em>rich flow/behavioral features</em> with reproducible documentation.</p>
+      </div>
+
+      <!-- ACTIVE RECALL CHECKPOINTS: MODULE 2 -->
+      <div class="recall-section">
+        <div class="recall-banner">Active Recall Checkpoints &mdash; Module 2</div>
+        <details class="recall-card">
+          <summary>Q2.1: How are Wireshark packet captures transformed into a graph model, and what distinguishes node-level from network-level graph metrics?</summary>
+          <div class="recall-answer">
+            Source and Destination IP addresses extracted from packet headers become <strong>vertices (V)</strong>, and packet exchanges between them form <strong>edges (E)</strong>. <strong>Node-level metrics</strong> (such as <em>Centrality</em> and <em>PageRank</em>) quantify the importance or activity of individual IP hosts (e.g., spotting a C2 server or scanning source), whereas <strong>network-level metrics</strong> (such as <em>Diameter</em> and <em>Density</em>) measure global connectivity and help forecast how the network topology evolves.
+          </div>
+        </details>
+        <details class="recall-card">
+          <summary>Q2.2: Compare Raw Payload Data vs. Packet Header Data in cybersecurity analytics.</summary>
+          <div class="recall-answer">
+            <strong>Packet headers</strong> contain routing and session metadata (Source/Destination IP, ports, protocol, flags) useful for flow statistics and topology graphs. <strong>Raw payload data</strong> is the actual transmitted content (e.g., HTTP body, embedded executable or script) captured via Wireshark or browser cache, enabling analysts to inspect <em>what</em> was sent and detect embedded malware signatures via keyword or regular-expression matching.
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODULE 3: KDD, PREPROCESSING & DATA MINING (WEEK 3)                   -->
+    <!-- ===================================================================== -->
+    <section class="module-section" id="module-3">
+      <div class="module-header">
+        <div>
+          <span class="module-kicker">Module 03 &bull; Knowledge Discovery &amp; Data Preparation</span>
+          <h2>Knowledge Discovery (KDD), Preprocessing &amp; Data Mining</h2>
+        </div>
+        <span class="week-pill">Week 3 &bull; Knowledge Discovery &amp; Data Preparation</span>
+      </div>
+
+      <h3>3.1 KDD Fundamentals, Knowledge Discovery Goals &amp; DM Components</h3>
+      <p><strong>Data Mining (DM):</strong> The discovery of <strong>hidden, nontrivial, and potentially actionable patterns</strong> in very large datasets&mdash;or in smaller datasets characterized by a large number of features (high dimensionality).</p>
+      <ul>
+        <li><strong>Goals of Knowledge Discovery Taxonomy:</strong>
+          <ul>
+            <li><strong>Verify User Hypothesis:</strong> Confirming or refuting a specific security analyst hypothesis against empirical data.</li>
+            <li><strong>Discover New Patterns:</strong> Autonomous pattern extraction split into two sub-goals:
+              <ol>
+                <li><strong>Prediction:</strong> Modeling future or unknown target values/classes.</li>
+                <li><strong>Description / Presentation to User:</strong> Summarizing human-interpretable structures, clusters, or association rules.</li>
+              </ol>
+            </li>
+          </ul>
+        </li>
+        <li><strong>Three Core Components of Any Data Mining Method:</strong>
+          <ol>
+            <li><strong>Model Representation:</strong> The formal language used to express patterns (e.g., decision trees, hyperplanes, itemsets) along with its representational assumptions.</li>
+            <li><strong>Model Evaluation:</strong> Quantitative metrics assessing pattern quality (e.g., Accuracy/F-Measure for classification; SSE/Silhouette for clustering; Support/Confidence/Lift for association rules).</li>
+            <li><strong>Search Component:</strong> Parameter search and model search procedures that identify the optimal model configuration maximizing the evaluation criterion.</li>
+          </ol>
+        </li>
+        <li><strong>5-Step KDD Process:</strong> (1) <em>Data Integration &amp; Selection</em> &rarr; (2) <em>Data Preprocessing</em> &rarr; (3) <em>Data Mining</em> &rarr; (4) <em>Pattern Evaluation</em> &rarr; (5) <em>Actionable Knowledge</em> (with iterative refinement feedback).</li>
+        <li><strong>Attribute &amp; Complex Data Types in Security:</strong> <em>Numeric</em> (bytes sent), <em>Categorical</em> (attack type), <em>Binary</em> (virus present/absent), <em>Ordinal</em> (ranked alert severity: Low &lt; Medium &lt; High), <em>Text</em> (intrusion alarm logs); plus complex structures: <em>Unstructured Text</em> (spam/logs), <em>Spatial Data</em> (CPS sensor/server coordinates), and <em>Graph Data</em> (IP routing/communication graphs).</li>
+      </ul>
+
+      <h3>3.2 Data Preprocessing (~80% of Project Effort)</h3>
+      <p>Real-world security data suffers from device malfunctions, dropped packets, entry errors, and multi-source integration conflicts. Preprocessing consumes <strong>up to 80% of total project time</strong> because insufficiently cleaned data yields random, unreliable mining results.</p>
+
+      <div class="grid-2">
+        <div class="info-card blue">
+          <div class="info-card-title">A. Data Cleaning &mdash; Missing Data (e.g., Dropped Packets)</div>
+          <ul>
+            <li><strong>Global Imputation:</strong> Replace with attribute <strong>mean</strong> (numerical) or <strong>mode</strong> (categorical).</li>
+            <li><strong>Class / Group Mean:</strong> In large or multi-class datasets, impute using the mean of the tuple's specific class/group.</li>
+            <li><strong>Predictive Imputation:</strong> Train a predictive model on complete records to estimate missing values.</li>
+            <li><strong>&lt; 5% Domain Heuristic:</strong> Impute if roughly <strong>&lt;5%</strong> of values are missing; consult domain experts/heuristics to decide whether to discard or fill.</li>
+          </ul>
+        </div>
+        <div class="info-card indigo">
+          <div class="info-card-title">B. Data Cleaning &mdash; Noisy Data &amp; Binning</div>
+          <ul>
+            <li><strong>Smoothing Filters:</strong> Moving averages or Gaussian blurring for time-series/images.</li>
+            <li><strong>Binning (Unsupervised Discretization):</strong> Partition sorted values into k buckets and smooth by <em>bin means</em>, <em>bin medians</em>, or <em>bin boundaries</em>:
+              <ul>
+                <li><strong>Equal-Frequency Binning:</strong> Each bin holds roughly an equal count of observations (&approx; N/k).</li>
+                <li><strong>Equal-Distance (Equal-Width) Binning:</strong> Divides [min, max] into k intervals of equal width W = (max - min)/k.</li>
+              </ul>
+            </li>
+            <li><strong>Clustering:</strong> Group similar points and replace values with the cluster centroid/mean.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="info-card amber">
+          <div class="info-card-title">C. Outliers: Retention vs. Removal</div>
+          <ul>
+            <li><strong>Domain-Driven Policy:</strong> <strong>Keep outliers</strong> when hunting anomalies, intrusions, or fraud; <strong>remove outliers</strong> when modeling baseline normal network signatures.</li>
+            <li><strong>Univariate Methods:</strong> Interquartile Range (<strong>IQR</strong>), discordancy tests, and standard deviation tests.</li>
+            <li><strong>Multivariate Methods:</strong> Distance-based outlier detection across multi-attribute vectors.</li>
+          </ul>
+        </div>
+        <div class="info-card emerald">
+          <div class="info-card-title">D. Transformation, Integration &amp; Reduction</div>
+          <ul>
+            <li><strong>Integration &amp; Mapping:</strong> Align disparate resolutions (days vs. years) via shared keys (event ID); semantic mapping (Yes/No &rarr; 1/0); drop correlated redundant features.</li>
+            <li><strong>Min-Max Normalization:</strong> Rescales [ min<sub>D</sub>, max<sub>D</sub> ] to [ new<sub>min</sub><sub>D</sub>, new<sub>max</sub><sub>D</sub> ] (Z-score used when normally distributed).</li>
+            <li><strong>Data Reduction:</strong> Dimensionality reduction (<strong>PCA</strong>, <strong>SVD</strong>, Recursive Feature Elimination, Entropy ranking), numerosity/volume reduction (sampling, central measures), and compression.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="formula-card">
+        <div class="formula-label">Min-Max Normalization (Conceptual Reference &mdash; No Memorization Required)</div>
+        <div class="formula-math" tabindex="0" role="region" aria-label="Formula">
+          d' = ((d &minus; min<sub>D</sub>) / (max<sub>D</sub> &minus; min<sub>D</sub>)) &times; (new_max<sub>D</sub> &minus; new_min<sub>D</sub>) + new_min<sub>D</sub>
+        </div>
+        <p style="margin-bottom:0; font-size:0.86rem;">When mapping to [0, 1], this simplifies to x' = (x - min / max - min).</p>
+      </div>
+
+      <div class="worked-box">
+        <div class="worked-badge">Worked Trace &bull; Week 3 Preprocessing Pipeline Trace (n = 22)</div>
+        <p><strong>Given 22 observations</strong> (one missing value <code>?</code>): <code>29, 33, 7, 28, ?, 11, 38, 47, 41, 8, 28, 10, 25, 27, 5, 25, 39, 29, 47, 38, 48, 24</code></p>
+        <ol>
+          <li><strong>Missing Value Imputation:</strong> Sum of 21 known values = 587 &rArr; Mean = (587 / 21) &approx; <strong>27.95</strong>. Sorted array (n=22): <code>[5, 7, 8, 10, 11, 24, 25, 25, 27, 27.95, 28, 28, 29, 29, 33, 38, 38, 39, 41, 47, 47, 48]</code>.</li>
+          <li><strong>Equal-Frequency Binning (k=3 bins, &approx; 7&ndash;8 obs/bin):</strong>
+            <ul>
+              <li><em>Bin 1 (7 obs):</em> <code>5, 7, 8, 10, 11, 24, 25</code></li>
+              <li><em>Bin 2 (8 obs):</em> <code>25, 27, 27.95, 28, 28, 29, 29, 33</code></li>
+              <li><em>Bin 3 (7 obs):</em> <code>38, 38, 39, 41, 47, 47, 48</code></li>
+            </ul>
+          </li>
+          <li><strong>Equal-Distance Binning (k=3 bins):</strong> min = 5, max = 48 &rArr; Width = (48 - 5 / 3) &approx; <strong>14.33</strong>:
+            <ul>
+              <li><em>Bin 1 [5, 19.33] (5 obs):</em> <code>5, 7, 8, 10, 11</code></li>
+              <li><em>Bin 2 (19.33, 33.67] (10 obs):</em> <code>24, 25, 25, 27, 27.95, 28, 28, 29, 29, 33</code></li>
+              <li><em>Bin 3 (33.67, 48] (7 obs):</em> <code>38, 38, 39, 41, 47, 47, 48</code></li>
+            </ul>
+          </li>
+          <li><strong>Min-Max Normalization to [0, 1]:</strong> x' = (x - 5 / 48 - 5) = (x - 5 / 43) &rarr; e.g., x=5 &rarr; <strong>0.0000</strong>, x=10 &rarr; (5 / 43) = <strong>0.1163</strong>, x=27.95 &rarr; (22.95 / 43) = <strong>0.5337</strong>, x=48 &rarr; <strong>1.0000</strong>.</li>
+        </ol>
+      </div>
+
+      <!-- DIAGRAM 3: KDD & PREPROCESSING FLOWCHART -->
+      <div class="svg-card">
+        <div class="svg-caption">
+          <span class="svg-title">Figure 3.1 &mdash; KDD Knowledge Discovery Pipeline &amp; 80% Data Preprocessing Decision Tree</span>
+          <span class="svg-tag">Module 3 &bull; Custom SVG</span>
+        </div>
+        <div class="svg-scroll" tabindex="0" role="region" aria-label="KDD Process and Data Preprocessing Flowchart">
+        <svg viewBox="0 0 880 420" width="100%" preserveAspectRatio="xMidYMid meet" style="max-width: 880px;" role="img" aria-label="KDD Process and Data Preprocessing Flowchart">
+          <title>KDD Process and Data Preprocessing Flowchart</title>
+          <defs>
+            <marker id="arrowKdd3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#262229" />
+            </marker>
+            <marker id="arrowAmber3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#A17840" />
+            </marker>
+          </defs>
+
+          <!-- Top 5-Step KDD Strip -->
+          <rect x="18" y="20" width="145" height="66" rx="8" fill="#F0EFE9" stroke="#51574E" stroke-width="1.5" />
+          <text x="90" y="45" text-anchor="middle" font-size="12" font-weight="800" fill="#262229">1. Integration</text>
+          <text x="90" y="64" text-anchor="middle" font-size="12" fill="#514B50">&amp; Selection</text>
+
+          <line x1="163" y1="53" x2="188" y2="53" stroke="#262229" stroke-width="2" marker-end="url(#arrowKdd3)" />
+
+          <rect x="195" y="16" width="185" height="74" rx="8" fill="#F9F2E4" stroke="#BC9253" stroke-width="2.2" />
+          <text x="287" y="42" text-anchor="middle" font-size="13" font-weight="800" fill="#694E24">2. Preprocessing</text>
+          <text x="287" y="62" text-anchor="middle" font-size="12" font-weight="700" fill="#694E24">(~80% Project Effort)</text>
+
+          <line x1="380" y1="53" x2="405" y2="53" stroke="#262229" stroke-width="2" marker-end="url(#arrowKdd3)" />
+
+          <rect x="412" y="20" width="135" height="66" rx="8" fill="#FBE9E3" stroke="#EE8B73" stroke-width="1.5" />
+          <text x="479" y="45" text-anchor="middle" font-size="12" font-weight="800" fill="#51404A">3. Data Mining</text>
+          <text x="479" y="64" text-anchor="middle" font-size="12" fill="#514B50">Pattern Search</text>
+
+          <line x1="547" y1="53" x2="572" y2="53" stroke="#262229" stroke-width="2" marker-end="url(#arrowKdd3)" />
+
+          <rect x="579" y="20" width="135" height="66" rx="8" fill="#F1EBEF" stroke="#62535F" stroke-width="1.5" />
+          <text x="646" y="45" text-anchor="middle" font-size="12" font-weight="800" fill="#514350">4. Evaluation</text>
+          <text x="646" y="64" text-anchor="middle" font-size="12" fill="#514B50">Metrics &amp; Validity</text>
+
+          <line x1="714" y1="53" x2="739" y2="53" stroke="#262229" stroke-width="2" marker-end="url(#arrowKdd3)" />
+
+          <rect x="746" y="20" width="118" height="66" rx="8" fill="#EDF2EA" stroke="#718674" stroke-width="1.5" />
+          <text x="805" y="45" text-anchor="middle" font-size="12" font-weight="800" fill="#3D5442">5. Actionable</text>
+          <text x="805" y="64" text-anchor="middle" font-size="12" fill="#514B50">Knowledge</text>
+
+          <!-- Expansion Bracket from Stage 2 -->
+          <path d="M 287 90 L 287 120" stroke="#A17840" stroke-width="2.2" marker-end="url(#arrowAmber3)" />
+          <rect x="18" y="128" width="846" height="275" rx="12" fill="#F9F2E4" stroke="#D1AD65" stroke-width="1.5" />
+          <text x="441" y="152" text-anchor="middle" font-size="13" font-weight="800" fill="#694E24">Stage 2 Deep Dive: Data Cleaning, Transformation &amp; Reduction Branches</text>
+
+          <!-- Branch 1: Missing Data -->
+          <rect x="34" y="168" width="195" height="218" rx="8" fill="#FFFDF9" stroke="#EE8B73" stroke-width="1.5" />
+          <text x="131" y="191" text-anchor="middle" font-size="12" font-weight="800" fill="#51404A">Missing Data</text>
+          <text x="131" y="209" text-anchor="middle" font-size="12" fill="#51574E">(e.g., Dropped Packets)</text>
+          <line x1="46" y1="218" x2="217" y2="218" stroke="#E6E1DA" />
+          <text x="46" y="240" font-size="12" fill="#514B50">&bull; Global Mean / Mode</text>
+          <text x="46" y="264" font-size="12" fill="#514B50">&bull; Class / Group Mean</text>
+          <text x="46" y="288" font-size="12" fill="#514B50">&bull; Predictive Imputation</text>
+          <text x="46" y="312" font-size="12" font-weight="700" fill="#982F22">&bull; &lt;5% Heuristic Rule</text>
+          <text x="46" y="336" font-size="12" fill="#51574E">Consult domain expert</text>
+          <text x="46" y="354" font-size="12" fill="#51574E">to discard vs. impute</text>
+
+          <!-- Branch 2: Noisy Data -->
+          <rect x="242" y="168" width="195" height="218" rx="8" fill="#FFFDF9" stroke="#62535F" stroke-width="1.5" />
+          <text x="339" y="191" text-anchor="middle" font-size="12" font-weight="800" fill="#514350">Noisy Data</text>
+          <text x="339" y="209" text-anchor="middle" font-size="12" fill="#51574E">(Random Fluctuations)</text>
+          <line x1="254" y1="218" x2="425" y2="218" stroke="#E6E1DA" />
+          <text x="254" y="240" font-size="12" fill="#514B50">&bull; Moving Avg / Gaussian</text>
+          <text x="254" y="264" font-size="12" font-weight="700" fill="#62535F">&bull; Equal-Frequency Bins</text>
+          <text x="262" y="282" font-size="12" fill="#51574E">(~N/k points per bin)</text>
+          <text x="254" y="306" font-size="12" font-weight="700" fill="#62535F">&bull; Equal-Distance Bins</text>
+          <text x="262" y="324" font-size="12" fill="#51574E">(Width = (max-min)/k)</text>
+          <text x="254" y="348" font-size="12" fill="#514B50">&bull; Cluster Centroid Smooth</text>
+
+          <!-- Branch 3: Outliers -->
+          <rect x="450" y="168" width="195" height="218" rx="8" fill="#FFFDF9" stroke="#B36F79" stroke-width="1.5" />
+          <text x="547" y="191" text-anchor="middle" font-size="12" font-weight="800" fill="#74484D">Outliers</text>
+          <text x="547" y="209" text-anchor="middle" font-size="12" fill="#51574E">(Extreme Deviations)</text>
+          <line x1="462" y1="218" x2="633" y2="218" stroke="#E6E1DA" />
+          <text x="462" y="240" font-size="12" font-weight="700" fill="#74484D">&bull; Keep: Intrusion/Fraud</text>
+          <text x="462" y="264" font-size="12" font-weight="700" fill="#3D5442">&bull; Drop: Normal Baseline</text>
+          <text x="462" y="290" font-size="12" fill="#514B50">&bull; Univariate: IQR,</text>
+          <text x="470" y="308" font-size="12" fill="#514B50">Std Dev, Discordancy</text>
+          <text x="462" y="334" font-size="12" fill="#514B50">&bull; Multivariate: Distance-</text>
+          <text x="470" y="352" font-size="12" fill="#514B50">based outlier detection</text>
+
+          <!-- Branch 4: Transform & Reduce -->
+          <rect x="658" y="168" width="190" height="218" rx="8" fill="#FFFDF9" stroke="#718674" stroke-width="1.5" />
+          <text x="753" y="191" text-anchor="middle" font-size="12" font-weight="800" fill="#3D5442">Transform &amp; Reduce</text>
+          <text x="753" y="209" text-anchor="middle" font-size="12" fill="#51574E">(Scale &amp; Subspace)</text>
+          <line x1="670" y1="218" x2="836" y2="218" stroke="#E6E1DA" />
+          <text x="670" y="240" font-size="12" fill="#514B50">&bull; Min-Max &amp; Z-Score</text>
+          <text x="670" y="264" font-size="12" fill="#514B50">&bull; Semantic Mapping</text>
+          <text x="670" y="288" font-size="12" fill="#514B50">&bull; PCA / SVD / RFE</text>
+          <text x="670" y="312" font-size="12" fill="#514B50">&bull; Entropy Feature Rank</text>
+          <text x="670" y="336" font-size="12" fill="#514B50">&bull; Volume Sampling</text>
+        </svg>
+        </div>
+      </div>
+
+      <h3>3.3 Similarity &amp; Distance Metrics</h3>
+      <p>A non-negative distance function d(x, y) between two data objects x and y is a formal <strong>metric</strong> if and only if it satisfies three mathematical axioms:</p>
+      <ol>
+        <li><strong>Identity Property:</strong> d(x, x) = 0</li>
+        <li><strong>Symmetry Property:</strong> d(x, y) = d(y, x)</li>
+        <li><strong>Triangle Inequality:</strong> d(x, y) + d(y, z) &ge; d(x, z)</li>
+      </ol>
+
+      <div class="formula-card">
+        <div class="formula-label">Core Distance Metric Equations (Vectors X = (x<sub>1</sub>, &hellip;, x<sub>n</sub>) and Y = (y<sub>1</sub>, &hellip;, y<sub>n</sub>))</div>
+        <div class="formula-math" tabindex="0" role="region" aria-label="Formula">
+          <strong>Euclidean Distance (L<sub>2</sub>):</strong> &nbsp; ED(X, Y) = &radic;<span style="text-decoration:overline;">&Sigma;<sub>i=1..n</sub> (x<sub>i</sub> &minus; y<sub>i</sub>)<sup>2</sup></span><br />
+          <strong>Manhattan Distance (L<sub>1</sub>):</strong> &nbsp; MD(X, Y) = &Sigma;<sub>i=1..n</sub> |x<sub>i</sub> &minus; y<sub>i</sub>|<br />
+          <strong>Minkowski Distance (L<sub>p</sub>):</strong> &nbsp; MnD(X, Y) = ( &Sigma;<sub>i=1..n</sub> |x<sub>i</sub> &minus; y<sub>i</sub>|<sup>p</sup> )<sup>1/p</sup> &nbsp; <em>(generalizes L<sub>1</sub> at p=1 and L<sub>2</sub> at p=2)</em>
+        </div>
+        <p style="margin-bottom:0; font-size:0.86rem;"><strong>Binary Variable Similarity:</strong> For binary vectors (e.g., Android API/permission presence 0/1), similarity is computed from contingency counts of matching attributes (distinguishing <em>symmetric</em> binary variables where 0 and 1 carry equal weight from <em>asymmetric</em> binary variables where rare 1-1 co-presence is far more informative than 0-0 co-absence).</p>
+      </div>
+
+      <div class="worked-box">
+        <div class="worked-badge">Worked Numeric Example &bull; Comparing L<sub>2</sub>, L<sub>1</sub>, and L<sub>3</sub> Distances</div>
+        <p>Consider two standardized network flow vectors X = (2, 5, 1) and Y = (6, 2, 13) with coordinate differences |2-6|=4, |5-2|=3, and |1-13|=12:</p>
+        <ul>
+          <li><strong>Euclidean Distance (p=2):</strong> ED(X, Y) = &radic;(4<sup>2</sup> + 3<sup>2</sup> + 12<sup>2</sup>) = &radic;(16 + 9 + 144) = &radic;169 = <strong>13.0000</strong></li>
+          <li><strong>Manhattan Distance (p=1):</strong> MD(X,Y) = 4 + 3 + 12 = <strong>19.0000</strong></li>
+          <li><strong>Minkowski Distance (p=3):</strong> MnD<sub>p=3</sub>(X, Y) = (4<sup>3</sup> + 3<sup>3</sup> + 12<sup>3</sup>)<sup>1/3</sup> = (64 + 27 + 1728)<sup>1/3</sup> = <sup>3</sup>&radic;1819 &approx; <strong>12.2071</strong></li>
+        </ul>
+      </div>
+
+      <h3>3.4 Unsupervised Clustering &amp; Association Rule Mining</h3>
+      <div class="formula-card">
+        <div class="formula-label">Clustering Evaluation: SSE &amp; Silhouette Coefficient</div>
+        <div class="formula-math" tabindex="0" role="region" aria-label="Formula">
+          <strong>Sum of Squared Error (SSE):</strong> &nbsp; SSE = &Sigma;<sub>i=1..K</sub> &Sigma;<sub>x &isin; C<sub>i</sub></sub> dist<sup>2</sup>(m<sub>i</sub>, x)<br />
+          <strong>Silhouette Coefficient:</strong> &nbsp; S(o) = ( b(o) &minus; a(o) ) / max{ a(o), b(o) } &nbsp; &isin; [&minus;1, +1]
+        </div>
+        <ul style="margin-bottom:0; font-size:0.86rem;">
+          <li>a(o) = average distance from point o to all other points in its <strong>own cluster</strong> (intra-cluster cohesion); b(o) = minimum average distance from o to points in the <strong>nearest neighboring cluster</strong> (inter-cluster separation).</li>
+          <li><strong>Boundary Interpretations:</strong> S(o) &rarr; +1 indicates o is tightly matched to its own cluster and well separated from neighbors; S(o) &approx; 0 places o on the boundary between two clusters; S(o) &lt; 0 indicates o is likely assigned to the wrong cluster.</li>
+          <li><em>Mini-Example:</em> If a(o) = 1.8 and b(o) = 5.4, then S(o) = (5.4 &minus; 1.8) / max{1.8, 5.4} = 3.6 / 5.4 = <strong>0.6667</strong> (strong cluster assignment).</li>
+        </ul>
+      </div>
+
+      <div class="formula-card">
+        <div class="formula-label">Association Rule Mining (X &rArr; Y &bull; Apriori / FP-Tree)</div>
+        <div class="formula-math" tabindex="0" role="region" aria-label="Formula">
+          <strong>Support(X &rArr; Y)</strong> = P(X &cup; Y) = count(X &cup; Y) / N<br />
+          <strong>Confidence(X &rArr; Y)</strong> = P(Y | X) = P(X &cup; Y) / P(X)<br />
+          <strong>Lift(X &rArr; Y)</strong> = P(X &cup; Y) / ( P(X) &middot; P(Y) ) = Confidence(X &rArr; Y) / P(Y)
+        </div>
+        <ul style="margin-bottom:0; font-size:0.86rem;">
+          <li><strong>Lift &lt; 1:</strong> X and Y are <strong>negatively correlated</strong> (occurrence of X suppresses Y).</li>
+          <li><strong>Lift = 1:</strong> X and Y are <strong>statistically independent</strong> (no predictive lift over baseline).</li>
+          <li><strong>Lift &gt; 1:</strong> X and Y are <strong>positively correlated</strong> (X and Y co-occur significantly more often than random chance).</li>
+          <li><em>Mini-Example:</em> Among N=1,000 IDS sessions, X={Port<sub>445</sub><sub>Scan</sub>} occurs in 200 (P(X)=0.20), Y={SMB<sub>Exploit</sub>} occurs in 150 (P(Y)=0.15), and both co-occur in 120: Support = (120 / 1000) = <strong>0.12</strong>, Confidence = (0.12 / 0.20) = <strong>0.60</strong>, Lift = (0.12 / 0.20 &times; 0.15) = <strong>4.00 &gt; 1</strong> (strong positive association).</li>
+        </ul>
+      </div>
+
+      <!-- SUPPLEMENTARY VIDEOS: WEEK 3 -->
+      <div class="supplement-panel" id="slot-m3-vid">
+        <div class="slot-header">
+          <span class="slot-id-badge">WEEK 3 &bull; VIDEO SUPPLEMENT</span>
+          <span class="slot-status">3 suggested videos</span>
+        </div>
+        <h4>Week 3 Supplementary Videos</h4>
+        <ul>
+          <li><strong>Video 1:</strong> <em>What is Machine Learning?</em> &mdash; IBM</li>
+          <li><strong>Video 2:</strong> <em>Supervised vs. Unsupervised Learning</em> &mdash; IBM</li>
+          <li><strong>Video 3:</strong> <em>Python Libraries for Machine Learning You Must Know!</em> &mdash; Machine Learning TV</li>
+        </ul>
+        <div class="slot-merge-note">
+          <strong>Study focus:</strong> Compare supervised, unsupervised, reinforcement, and semi-supervised learning; connect labeled and unlabeled telemetry to security use cases; and review the roles of common Python machine-learning libraries.
+        </div>
+      </div>
+
+      <!-- ACTIVE RECALL CHECKPOINTS: MODULE 3 -->
+      <div class="recall-section">
+        <div class="recall-banner">Active Recall Checkpoints &mdash; Module 3</div>
+        <details class="recall-card">
+          <summary>Q3.1: Why does data preprocessing account for ~80% of a KDD project, and when should outliers be retained vs. removed in security analytics?</summary>
+          <div class="recall-answer">
+            Real-world logs and packet streams suffer from dropped packets (missing values), sensor jitter/noise, inconsistent schemas, and high dimensionality; feeding uncleaned data into mining algorithms produces random, invalid patterns. <strong>Outliers must be retained</strong> when the mining goal is anomaly, fraud, or zero-day intrusion detection (since attacks <em>are</em> statistical outliers), whereas <strong>outliers should be removed</strong> when constructing clean baseline profiles of normal network behavior.
+          </div>
+        </details>
+        <details class="recall-card">
+          <summary>Q3.2: How do Equal-Frequency binning and Equal-Distance binning differ on skewed network traffic data?</summary>
+          <div class="recall-answer">
+            <strong>Equal-Frequency binning</strong> partitions sorted observations so every bin contains roughly the same count of records (&approx; N/k), adapting bin widths to dense regions. <strong>Equal-Distance (Equal-Width) binning</strong> divides [min, max] into fixed intervals of width (max-min)/k, which can leave sparse bins nearly empty when traffic contains extreme spikes.
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODULE 4: MACHINE LEARNING CLASSIFIERS & PREDICTION (WEEKS 4-5)       -->
+    <!-- ===================================================================== -->
+    <section class="module-section" id="module-4">
+      <div class="module-header">
+        <div>
+          <span class="module-kicker">Module 04 &bull; Supervised &amp; Ensemble Classification</span>
+          <h2>Machine Learning Classifiers &amp; Prediction</h2>
+        </div>
+        <span class="week-pill">Weeks 4&ndash;5 &bull; Classification &amp; Prediction</span>
+      </div>
+
+      <h3>4.1 Learning Paradigms, Classification vs. Prediction &amp; Validation</h3>
+      <ul>
+        <li><strong>Supervised vs. Unsupervised Learning:</strong> <em>Supervised learning</em> trains on labeled tuples (X<sub>i</sub>, y<sub>i</sub>) where class labels are known (e.g., Benign vs. Malware); <em>Unsupervised learning</em> operates on unlabeled observations to discover natural clusters or structural anomalies.</li>
+        <li><strong>Classification vs. Prediction:</strong>
+          <ul>
+            <li><strong>Classification:</strong> Predicts <strong>discrete / categorical class labels</strong> (nominal values such as <code>safe</code>/<code>risky</code> or <code>Benign</code>/<code>Malware</code>).</li>
+            <li><strong>Prediction:</strong> Models <strong>continuous-valued functions</strong> to predict numerical/ordered values via <strong>regression</strong> (simple linear y = w<sub>0</sub> + w<sub>1</sub> x solved via least squares, multiple linear Y = w<sub>0</sub> + w<sub>1</sub> x<sub>1</sub> + w<sub>2</sub> x<sub>2</sub>, or polynomial/nonlinear regression).</li>
+          </ul>
+        </li>
+        <li><strong>Two-Step Classification Process:</strong>
+          <ol>
+            <li><strong>Step 1 &mdash; Model Construction (Training):</strong> Algorithms analyze the labeled <em>training set</em> to induce a classifier (decision tree, classification rules, or mathematical boundary).</li>
+            <li><strong>Step 2 &mdash; Model Usage (Testing &amp; Inference):</strong> Model accuracy is estimated on an <strong>independent test set</strong> (using an independent test set prevents <strong>overfitting</strong>). Once accuracy is acceptable, the model classifies unseen tuples.</li>
+          </ol>
+        </li>
+        <li><strong>Accuracy Estimation &amp; Resampling Strategies:</strong>
+          <ul>
+            <li><strong>Holdout Method:</strong> Partition data into independent training (e.g., 2/3 or 70%) and test (e.g., 1/3 or 30%) sets; <em>Random Subsampling</em> repeats holdout k times and averages accuracy.</li>
+            <li><strong>k-Fold Cross-Validation (k=10 standard):</strong> Partitions data into k mutually exclusive folds; each fold serves once as test data while k-1 folds train. Includes <em>Leave-One-Out CV</em> (k = N) and <em>Stratified CV</em> (preserving original class proportions in every fold).</li>
+            <li><strong>.632 Bootstrap:</strong> Samples d tuples uniformly <strong>with replacement</strong> (1 &minus; (1 &minus; 1/d)<sup>d</sup> &approx; 63.2% unique tuples enter training; remaining 36.8% form the test set):
+              acc(M) = &Sigma;<sub>i=1..k</sub> (0.632 &times; acc(M<sub>i</sub>)<sub>test_set</sub> + 0.368 &times; acc(M<sub>i</sub>)<sub>train_set</sub>).</li>
+          </ul>
+        </li>
+      </ul>
+
+      <div class="grid-2">
+        <div class="info-card blue">
+          <div class="info-card-title">Issues in Classification &amp; Prediction: Data Preparation</div>
+          <ol style="margin-bottom:0;">
+            <li><strong>Data Cleaning:</strong> Reduce noise and handle missing values before modeling.</li>
+            <li><strong>Relevance Analysis (Feature Selection):</strong> Remove irrelevant or redundant attributes that slow training or distort splits/distances.</li>
+            <li><strong>Data Transformation:</strong> Generalize and/or normalize attribute scales.</li>
+          </ol>
+        </div>
+        <div class="info-card indigo">
+          <div class="info-card-title">4 Criteria for Evaluating Classification &amp; Prediction Methods</div>
+          <ol style="margin-bottom:0;">
+            <li><strong>Accuracy:</strong> <em>Classifier accuracy</em> (predicting categorical class labels) vs. <em>predictor accuracy</em> (estimating continuous numerical values).</li>
+            <li><strong>Speed:</strong> Time to construct the model (<em>training time</em>) vs. time to use the model (<em>classification/prediction time</em>).</li>
+            <li><strong>Robustness:</strong> Ability to make accurate predictions despite noisy data and missing values.</li>
+            <li><strong>Goodness of Rules / Interpretability:</strong> Compactness of classification rules or decision tree size.</li>
+          </ol>
+        </div>
+      </div>
+
+      <h3>4.2 Decision Tree Induction (ID3 / C4.5 / CART)</h3>
+      <p>A decision tree is a flowchart-like hierarchy consisting of a <strong>Root Node</strong> (topmost test), <strong>Internal (Non-Leaf) Nodes</strong> (tests on attributes), <strong>Branches</strong> (outcomes of tests), and <strong>Leaf (Terminal) Nodes</strong> (assigned class labels). Multiple valid trees can fit the same training set; attribute selection measures provide greedy heuristics to pick the best split at each node.</p>
+
+      <div class="formula-card">
+        <div class="formula-label">Three Core Attribute Selection Measures (Partition D with m Classes)</div>
+        <div class="formula-math" tabindex="0" role="region" aria-label="Formula">
+          <strong>1. Information Gain (ID3):</strong><br />
+          &nbsp;&nbsp; Info(D) = &minus;&Sigma;<sub>i=1..m</sub> p<sub>i</sub> log<sub>2</sub>(p<sub>i</sub>), &nbsp;&nbsp; Info<sub>A</sub>(D) = &Sigma;<sub>j=1..v</sub> (|D<sub>j</sub>| / |D|) &times; Info(D<sub>j</sub>)<br />
+          &nbsp;&nbsp; <strong>Gain(A) = Info(D) &minus; Info<sub>A</sub>(D)</strong> &nbsp; <em>(select attribute maximizing Gain)</em><br /><br />
+          <strong>2. Gain Ratio (C4.5 &mdash; corrects multi-valued attribute bias):</strong><br />
+          &nbsp;&nbsp; SplitInfo<sub>A</sub>(D) = &minus;&Sigma;<sub>j=1..v</sub> (|D<sub>j</sub>| / |D|) log<sub>2</sub>(|D<sub>j</sub>| / |D|)<br />
+          &nbsp;&nbsp; <strong>GainRatio(A) = Gain(A) / SplitInfo<sub>A</sub>(D)</strong><br /><br />
+          <strong>3. Gini Index (CART &mdash; binary splits):</strong><br />
+          &nbsp;&nbsp; Gini(D) = 1 &minus; &Sigma;<sub>i=1..m</sub> p<sub>i</sub><sup>2</sup>, &nbsp;&nbsp; Gini<sub>A</sub>(D) = (|D<sub>1</sub>|/|D|)Gini(D<sub>1</sub>) + (|D<sub>2</sub>|/|D|)Gini(D<sub>2</sub>)<br />
+          &nbsp;&nbsp; <strong>&Delta;Gini(A) = Gini(D) &minus; Gini<sub>A</sub>(D)</strong> &nbsp; <em>(select split minimizing Gini<sub>A</sub>(D) / maximizing &Delta;Gini)</em>
+        </div>
+      </div>
+
+      <div class="worked-box">
+        <div class="worked-badge">Complete Worked Trace &bull; Quinlan's buys_computer Dataset (N = 14)</div>
+        <p><strong>Dataset Class Counts (Quinlan's ID3 <code>buys_computer</code> Dataset):</strong> 14 tuples total &rarr; 9 <code>yes</code> (p<sub>1</sub> = 9/14) and 5 <code>no</code> (p<sub>2</sub> = 5/14). <em>Note: formulas are shown to illustrate why <code>age</code> wins the root split&mdash;focus on the selection logic rather than memorizing equations.</em></p>
+        <ol>
+          <li><strong>Baseline Partition Entropy &amp; Gini:</strong>
+            <ul>
+              <li>Info(D) = &minus;(9/14) log<sub>2</sub>(9/14) &minus; (5/14) log<sub>2</sub>(5/14) = 0.4098 + 0.5305 = <strong>0.9403 bits</strong></li>
+              <li>Gini(D) = 1 &minus; (9/14)<sup>2</sup> &minus; (5/14)<sup>2</sup> = 1 &minus; 0.4133 &minus; 0.1276 = <strong>0.4592</strong></li>
+            </ul>
+          </li>
+          <li><strong>Information Gain for Candidate Root Attribute <code>age</code>:</strong>
+            <ul>
+              <li><code>age &lt;= 30</code> (5 tuples: 2 yes, 3 no): Info(D<sub>1</sub>) = &minus;(2/5) log<sub>2</sub>(2/5) &minus; (3/5) log<sub>2</sub>(3/5) = 0.9710 bits</li>
+              <li><code>age = 31...40</code> (4 tuples: 4 yes, 0 no): Info(D<sub>2</sub>) = 0 bits (pure leaf &rarr; <code>yes</code>!)</li>
+              <li><code>age &gt; 40</code> (5 tuples: 3 yes, 2 no): Info(D<sub>3</sub>) = &minus;(3/5) log<sub>2</sub>(3/5) &minus; (2/5) log<sub>2</sub>(2/5) = 0.9710 bits</li>
+              <li>Info<sub>age</sub>(D) = (5/14)(0.9710) + (4/14)(0) + (5/14)(0.9710) = <strong>0.6935 bits</strong></li>
+              <li>Gain(age) = 0.9403 &minus; 0.6935 = <strong>0.2467 bits</strong></li>
+            </ul>
+          </li>
+          <li><strong>Comparison Across All 4 Attributes:</strong>
+            <ul>
+              <li><code>age</code>: Gain = <strong>0.2467</strong> &nbsp;|&nbsp; SplitInfo = 1.5774 &nbsp;|&nbsp; GainRatio = <strong>0.1564</strong> &nbsp;<strong>(Winner &rarr; Root Node)</strong></li>
+              <li><code>student</code>: Info<sub>student</sub>(D) = 0.7885 &rArr; Gain = <strong>0.1518</strong> &nbsp;|&nbsp; SplitInfo = 1.0000 &nbsp;|&nbsp; GainRatio = <strong>0.1518</strong></li>
+              <li><code>credit_rating</code>: Info<sub>credit</sub>(D) = 0.8922 &rArr; Gain = <strong>0.0481</strong> &nbsp;|&nbsp; SplitInfo = 0.9852 &nbsp;|&nbsp; GainRatio = <strong>0.0488</strong></li>
+              <li><code>income</code>: Info<sub>income</sub>(D) = 0.9111 &rArr; Gain = <strong>0.0292</strong> &nbsp;|&nbsp; SplitInfo = 1.5567 &nbsp;|&nbsp; GainRatio = <strong>0.0188</strong></li>
+            </ul>
+          </li>
+          <li><strong>Binary Gini Split Check (CART):</strong> Splitting <code>age</code> into {&le; 30, >40} (10 tuples: 5 yes, 5 no &rArr; Gini=0.5000) vs. {31...40} (4 tuples: 4 yes, 0 no &rArr; Gini=0.0000) yields Gini<sub>age</sub>(D) = (10/14)(0.5000) + (4/14)(0) = <strong>0.3571</strong>, giving &Delta;Gini(age) = 0.4592 &minus; 0.3571 = <strong>0.1020</strong>.</li>
+          <li><strong>Resulting Induced Tree:</strong> Root <code>age?</code> &rarr; if <code>&lt;=30</code> test <code>student?</code> (<code>no</code>&rarr;no, <code>yes</code>&rarr;yes); if <code>31...40</code> &rarr; <code>yes</code>; if <code>&gt;40</code> test <code>credit_rating?</code> (<code>fair</code>&rarr;yes, <code>excellent</code>&rarr;no).</li>
+        </ol>
+      </div>
+
+      <ul>
+        <li><strong>Overfitting &amp; Tree Pruning:</strong> Overfitted trees grow excessive branches capturing noise/outliers, degrading unseen test accuracy.
+          <ul>
+            <li><strong>Pre-pruning:</strong> Halt tree growth early if splitting falls below a goodness threshold (hard to pick an optimal threshold).</li>
+            <li><strong>Post-pruning:</strong> Grow the full tree first, then prune bottom-up to generate a sequence of simpler trees and select the best pruned tree using an independent validation dataset.</li>
+          </ul>
+        </li>
+        <li><strong>Non-Uniqueness &amp; Other Attribute Selection Measures:</strong> More than one valid decision tree can fit the exact same training data (e.g., on the Tax Cheat dataset, rooting at <code>Refund</code> vs. rooting at <code>Marital Status</code> both fit all training rows and classify <code>(No, Married, 80K)</code> as <code>Cheat = No</code>). Beyond Information Gain, Gain Ratio, and Gini Index, other splitting heuristics include statistical tests (<strong>&chi;&sup2; test</strong>, <strong>C-SEP</strong>, <strong>G-statistic</strong>), the <strong>Minimum Description Length (MDL)</strong> principle, and <strong>multivariate splits</strong> (testing combinations of attributes at a single node).</li>
+        <li><strong>Cybersecurity DT Applications:</strong> Intrusion Detection Systems (IDS), Malware Detection, Phishing Detection, and Fake/Bot Account Detection.</li>
+      </ul>
+
+      <h3>4.3 Lazy Learners (KNN), Support Vector Machines (SVM) &amp; Ensembles</h3>
+      <div class="grid-2">
+        <div class="info-card blue">
+          <div class="info-card-title">Lazy Learners vs. Eager Learners &amp; Instance-Based Variants</div>
+          <ul style="margin-bottom:0;">
+            <li><strong>Lazy vs. Eager Learning:</strong> <em>Lazy</em> learners store training instances and defer work until a test tuple arrives (fast training, slow prediction; richer local hypothesis space). <em>Eager</em> learners (DT, SVM, Neural Nets) commit to a single global model before seeing test data (slower training, fast prediction).</li>
+            <li><strong>Three Instance-Based Approaches:</strong> (1) <strong>k-Nearest Neighbor (k-NN)</strong> (points in n-D Euclidean space; majority vote or closer-weighted vote for classes, or mean value for real-valued prediction), (2) <strong>Locally Weighted Regression</strong> (constructs local approximations around the query point), and (3) <strong>Case-Based Reasoning (CBR)</strong> (uses symbolic representations and knowledge-based inference).</li>
+            <li><strong>Sensitivity to K &amp; Dimensionality:</strong> Changing <code>K</code> can flip predictions (e.g., a query point with 2 Class B vs. 1 Class A inside <code>K=3</code> flips to Class A when <code>K=7</code> captures 4 Class A vs. 3 Class B). Feature scaling and removing irrelevant attributes are essential to overcome the <strong>curse of dimensionality</strong>.</li>
+          </ul>
+        </div>
+        <div class="info-card indigo">
+          <div class="info-card-title">Support Vector Machines (SVM) &amp; Neural Networks</div>
+          <ul style="margin-bottom:0;">
+            <li><strong>SVM Core Idea:</strong> Transforms linear or nonlinear data into a higher dimension to find the <strong>Maximum Marginal Hyperplane (MMH)</strong> with maximum margin width, defined by <strong>Support Vectors</strong> (the essential boundary training tuples) via convex Quadratic Programming.</li>
+            <li><strong>Security SVM Uses:</strong> Fraud detection, insider threat detection, biometric authentication, user classification (bot/spammer vs. normal), content classification (fake vs. real news), and outlier detection.</li>
+            <li><strong>Neural Networks (Backpropagation / Connectionist Learning):</strong> Adjusts connection weights across neuron/perceptron units; uses <strong>Softmax activation</strong> at the output layer to turn scores into multi-class probabilities summing to <code>1.0</code> (e.g., <code>0.19, 0.12, 0.63, 0.06</code>).
+              <ul>
+                <li><em>Strengths:</em> High noise tolerance, classifies untrained patterns, suits continuous I/O, inherently parallel, broad real-world success, and supports rule extraction.</li>
+                <li><em>Weaknesses:</em> Long training time, empirically tuned topology/parameters, and poor interpretability of hidden units/weights.</li>
+              </ul>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable table">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 18%;">Ensemble Method</th>
+              <th style="width: 28%;">Training Architecture</th>
+              <th style="width: 27%;">Aggregation &amp; Weighting</th>
+              <th style="width: 27%;">Error Reduction &amp; Trade-Offs</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Bagging</strong><br /><em>(Bootstrap Aggregating)</em></td>
+              <td><strong>Parallel framework:</strong> Samples k independent bootstrap sets D<sub>i</sub> of size d uniformly <strong>with replacement</strong> from D; trains each classifier M<sub>i</sub> in parallel.</td>
+              <td>Unweighted <strong>majority vote</strong> for classification (or simple average for continuous prediction).</td>
+              <td><strong>Reduces variance</strong>; more robust to noise and more accurate than a single classifier.</td>
+            </tr>
+            <tr>
+              <td><strong>Boosting</strong><br /><em>(AdaBoost)</em></td>
+              <td><strong>Sequential framework:</strong> Starts all d tuples with equal weight (<code>1/d</code>). In each round i, computes weighted misclassification error, then <strong>increases weights on misclassified tuples</strong> (and decreases weights on correctly classified ones) so M<sub>i+1</sub> focuses on harder cases.</td>
+              <td><strong>Accuracy-weighted vote:</strong> More accurate classifiers receive higher voting weight (higher when error is low, lower when error is high).</td>
+              <td><strong>Reduces bias</strong>; tends to achieve higher accuracy than bagging, but risks <strong>overfitting</strong> to noisy misclassified outliers.</td>
+            </tr>
+            <tr>
+              <td><strong>Random Forests</strong><br /><em>(Course Slide Definition)</em></td>
+              <td><strong>Ensemble combination:</strong> Explicitly defined in the course slides as <strong>combining a set of heterogeneous classifiers</strong> (in standard practice, ensembles of randomized decision trees).</td>
+              <td>Combines predictions across diverse constituent classifiers into an improved composite model M*.</td>
+              <td>Improves generalization and stability over any individual classifier.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>4.4 Numerical Prediction &amp; Regression Analysis</h3>
+      <p>While classification predicts discrete/categorical class labels, <strong>Numerical Prediction</strong> models continuous-valued functions to estimate numerical or ordered values. The primary technique is <strong>regression analysis</strong>, which models the relationship between one or more independent (predictor) variables and a dependent (response) variable:</p>
+      <div class="grid-2">
+        <div class="info-card emerald">
+          <div class="info-card-title">Linear &amp; Multiple Linear Regression</div>
+          <ul style="margin-bottom:0;">
+            <li><strong>Simple Linear Regression:</strong> Models a response y from a single predictor x as a straight line (y = w<sub>0</sub> + w<sub>1</sub>x, where w<sub>0</sub> is the y-intercept and w<sub>1</sub> is the slope).</li>
+            <li><strong>Method of Least Squares:</strong> Finds the best-fitting line by minimizing the sum of squared vertical errors between observed and predicted y values (reference: slope w<sub>1</sub> = &Sigma;(x<sub>i</sub>&minus;x&#772;)(y<sub>i</sub>&minus;y&#772;) / &Sigma;(x<sub>i</sub>&minus;x&#772;)&sup2;; intercept w<sub>0</sub> = y&#772; &minus; w<sub>1</sub>x&#772;).</li>
+            <li><strong>Multiple Linear Regression:</strong> Extends least squares to two or more predictors (e.g., Y = w<sub>0</sub> + w<sub>1</sub>x<sub>1</sub> + w<sub>2</sub>x<sub>2</sub>), commonly solved via extensions of least squares or statistical software (e.g., SAS, S-Plus).</li>
+          </ul>
+        </div>
+        <div class="info-card amber">
+          <div class="info-card-title">Nonlinear Regression &amp; Other Regression Families</div>
+          <ul style="margin-bottom:0;">
+            <li><strong>Convertible Nonlinear Models (Polynomial &amp; Power):</strong> A cubic polynomial y = w<sub>0</sub> + w<sub>1</sub>x + w<sub>2</sub>x&sup2; + w<sub>3</sub>x&sup3; can be <strong>transformed into a linear regression model</strong> by substituting new variables x<sub>2</sub> = x&sup2; and x<sub>3</sub> = x&sup3; (giving y = w<sub>0</sub> + w<sub>1</sub>x + w<sub>2</sub>x<sub>2</sub> + w<sub>3</sub>x<sub>3</sub>). Power functions can also be linearized.</li>
+            <li><strong>Intractable Nonlinear Models:</strong> Functions such as a <strong>sum of exponential terms</strong> cannot be converted to linear form and require complex iterative least-squares computation.</li>
+            <li><strong>Other Regression Methods:</strong> Generalized Linear Models (<strong>GLM</strong>), <strong>Poisson regression</strong>, <strong>log-linear models</strong>, and <strong>regression trees</strong>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- DIAGRAM 4: VISUAL COMPARISON OF CLASSIFIERS -->
+      <div class="svg-card">
+        <div class="svg-caption">
+          <span class="svg-title">Figure 4.1 &mdash; Visual Comparison of Core Classifiers: Decision Tree, KNN, and SVM</span>
+          <span class="svg-tag">Module 4 &bull; Custom SVG</span>
+        </div>
+        <div class="svg-scroll" tabindex="0" role="region" aria-label="Visual Comparison of Decision Tree, KNN, and SVM Classifiers">
+        <svg viewBox="0 0 880 310" width="100%" preserveAspectRatio="xMidYMid meet" style="max-width: 880px;" role="img" aria-label="Visual Comparison of Decision Tree, KNN, and SVM Classifiers">
+          <title>Visual Comparison of Decision Tree, KNN, and SVM Classifiers</title>
+          <!-- Panel A: Decision Tree -->
+          <rect x="14" y="16" width="272" height="278" rx="10" fill="#F7F8F2" stroke="#D9D2C9" stroke-width="1.5" />
+          <text x="150" y="40" text-anchor="middle" font-size="13" font-weight="800" fill="#262229">(a) Decision Tree (ID3 / CART)</text>
+
+          <rect x="105" y="56" width="90" height="32" rx="6" fill="#EE8B73" />
+          <text x="150" y="76" text-anchor="middle" font-size="12" font-weight="800" fill="#262229">Root: age?</text>
+
+          <line x1="125" y1="88" x2="72" y2="132" stroke="#746C72" stroke-width="1.8" />
+          <line x1="150" y1="88" x2="150" y2="132" stroke="#746C72" stroke-width="1.8" />
+          <line x1="175" y1="88" x2="228" y2="132" stroke="#746C72" stroke-width="1.8" />
+
+          <text x="82" y="110" font-size="12" fill="#514B50">&le;30</text>
+          <text x="150" y="122" text-anchor="middle" font-size="12" fill="#514B50">31..40</text>
+          <text x="214" y="110" font-size="12" fill="#514B50">&gt;40</text>
+
+          <rect x="28" y="134" width="84" height="30" rx="5" fill="#FBE9E3" stroke="#EE8B73" />
+          <text x="70" y="153" text-anchor="middle" font-size="12" font-weight="700" fill="#51404A">student?</text>
+
+          <ellipse cx="150" cy="149" rx="28" ry="15" fill="#E7EFE5" stroke="#718674" />
+          <text x="150" y="153" text-anchor="middle" font-size="12" font-weight="800" fill="#3D5442">YES</text>
+
+          <rect x="188" y="134" width="84" height="30" rx="5" fill="#FBE9E3" stroke="#EE8B73" />
+          <text x="230" y="153" text-anchor="middle" font-size="12" font-weight="700" fill="#51404A">credit?</text>
+
+          <line x1="55" y1="164" x2="42" y2="205" stroke="#746C72" stroke-width="1.5" />
+          <line x1="85" y1="164" x2="98" y2="205" stroke="#746C72" stroke-width="1.5" />
+          <ellipse cx="42" cy="218" rx="22" ry="13" fill="#F5E7E5" stroke="#B36F79" />
+          <text x="42" y="222" text-anchor="middle" font-size="12" font-weight="700" fill="#74484D">NO</text>
+          <ellipse cx="98" cy="218" rx="24" ry="13" fill="#E7EFE5" stroke="#718674" />
+          <text x="98" y="222" text-anchor="middle" font-size="12" font-weight="700" fill="#3D5442">YES</text>
+
+          <line x1="215" y1="164" x2="202" y2="205" stroke="#746C72" stroke-width="1.5" />
+          <line x1="245" y1="164" x2="258" y2="205" stroke="#746C72" stroke-width="1.5" />
+          <ellipse cx="202" cy="218" rx="24" ry="13" fill="#E7EFE5" stroke="#718674" />
+          <text x="202" y="222" text-anchor="middle" font-size="12" font-weight="700" fill="#3D5442">YES</text>
+          <ellipse cx="258" cy="218" rx="22" ry="13" fill="#F5E7E5" stroke="#B36F79" />
+          <text x="258" y="222" text-anchor="middle" font-size="12" font-weight="700" fill="#74484D">NO</text>
+
+          <text x="150" y="274" text-anchor="middle" font-size="12" fill="#51574E">Greedy axis-aligned splits</text>
+
+          <!-- Panel B: KNN (k=3) -->
+          <rect x="304" y="16" width="272" height="278" rx="10" fill="#F7F8F2" stroke="#D9D2C9" stroke-width="1.5" />
+          <text x="440" y="40" text-anchor="middle" font-size="13" font-weight="800" fill="#262229">(b) K-Nearest Neighbors (k = 3)</text>
+
+          <!-- Neighborhood Circle -->
+          <circle cx="442" cy="154" r="56" fill="rgba(238, 139, 115, 0.14)" stroke="#EE8B73" stroke-width="2" stroke-dasharray="5,4" />
+
+          <!-- Query Point -->
+          <rect x="434" y="146" width="16" height="16" rx="3" fill="#D1AD65" stroke="#76552B" stroke-width="1.5" />
+          <text x="442" y="138" text-anchor="middle" font-size="12" font-weight="800" fill="#694E24">x_q (?)</text>
+
+          <!-- 3 Nearest Neighbors inside circle (2 Malware triangles, 1 Benign circle) -->
+          <polygon points="416,168 408,182 424,182" fill="#B36F79" />
+          <polygon points="468,136 460,150 476,150" fill="#B36F79" />
+          <circle cx="464" cy="176" r="7" fill="#718674" />
+
+          <!-- Outer points -->
+          <circle cx="364" cy="102" r="7" fill="#718674" />
+          <circle cx="382" cy="212" r="7" fill="#718674" />
+          <circle cx="515" cy="218" r="7" fill="#718674" />
+          <polygon points="512,92 504,106 520,106" fill="#B36F79" />
+          <polygon points="366,156 358,170 374,170" fill="#B36F79" />
+
+          <text x="440" y="246" text-anchor="middle" font-size="12" font-weight="700" fill="#74484D">Vote: 2 &#9650; Malware vs. 1 &#9679; Benign &rarr; Malware</text>
+          <text x="440" y="274" text-anchor="middle" font-size="12" fill="#51574E">Lazy instance-based Euclidean distance</text>
+
+          <!-- Panel C: SVM Maximum Marginal Hyperplane -->
+          <rect x="594" y="16" width="272" height="278" rx="10" fill="#F7F8F2" stroke="#D9D2C9" stroke-width="1.5" />
+          <text x="730" y="40" text-anchor="middle" font-size="13" font-weight="800" fill="#262229">(c) SVM Maximum Margin</text>
+
+          <!-- Margin Band -->
+          <polygon points="645,232 775,65 815,65 685,232" fill="rgba(98, 83, 95, 0.10)" />
+          <!-- H1, MMH, H2 -->
+          <line x1="645" y1="232" x2="775" y2="65" stroke="#62535F" stroke-width="1.6" stroke-dasharray="5,4" />
+          <line x1="665" y1="232" x2="795" y2="65" stroke="#262229" stroke-width="2.5" />
+          <line x1="685" y1="232" x2="815" y2="65" stroke="#62535F" stroke-width="1.6" stroke-dasharray="5,4" />
+
+          <!-- Class +1 points (top-left) -->
+          <circle cx="640" cy="95" r="7" fill="#EE8B73" />
+          <circle cx="668" cy="122" r="7" fill="#EE8B73" />
+          <circle cx="628" cy="155" r="7" fill="#EE8B73" />
+          <!-- Support Vectors on H1 -->
+          <circle cx="722" cy="133" r="8.5" fill="#EE8B73" stroke="#D1AD65" stroke-width="2.5" />
+          <circle cx="684" cy="182" r="8.5" fill="#EE8B73" stroke="#D1AD65" stroke-width="2.5" />
+
+          <!-- Class -1 points (bottom-right) -->
+          <circle cx="795" cy="175" r="7" fill="#718674" />
+          <circle cx="822" cy="206" r="7" fill="#718674" />
+          <circle cx="834" cy="142" r="7" fill="#718674" />
+          <!-- Support Vector on H2 -->
+          <circle cx="755" cy="142" r="8.5" fill="#718674" stroke="#D1AD65" stroke-width="2.5" />
+
+          <text x="730" y="250" text-anchor="middle" font-size="12" font-weight="700" fill="#514350">MMH: W&middot;X + b = 0 (Width = 2/||W||)</text>
+          <text x="730" y="274" text-anchor="middle" font-size="12" fill="#51574E">Gold rings = Support Vectors on H1, H2</text>
+        </svg>
+        </div>
+      </div>
+
+      <!-- SUPPLEMENTARY VIDEOS: WEEK 4 -->
+      <div class="supplement-panel" id="slot-m4-vid">
+        <div class="slot-header">
+          <span class="slot-id-badge">WEEK 4 &bull; VIDEO SUPPLEMENT</span>
+          <span class="slot-status">3 suggested videos</span>
+        </div>
+        <h4>Week 4 Supplementary Videos</h4>
+        <ul>
+          <li><strong>Video 1:</strong> <em>User Behavior Analytics</em> &mdash; IBM Technology</li>
+          <li><strong>Video 2:</strong> <em>How to Quickly Check the Crash Log on Windows 11</em> &mdash; Windows Report</li>
+          <li><strong>Video 3:</strong> <em>AI in Cybersecurity</em> &mdash; IBM Technology</li>
+        </ul>
+        <div class="slot-merge-note">
+          <strong>Study focus:</strong> Review user-behavior analytics, anomaly detection, Windows Event Viewer and crash-log investigation, and practical applications of AI in cybersecurity.
+        </div>
+      </div>
+
+      <!-- SUPPLEMENTARY LESSONS: WEEK 5 -->
+      <div class="supplement-panel" id="slot-m5-vid">
+        <div class="slot-header">
+          <span class="slot-id-badge">WEEK 5 &bull; EXTRA LESSONS</span>
+          <span class="slot-status">3 recorded segments &bull; notes not included</span>
+        </div>
+        <h4>Week 5 Supplementary Lessons</h4>
+        <ul>
+          <li><strong>Lesson focus:</strong> <em>Cleaning and Transforming Data</em> (3 micro-lectures, ~5&ndash;7 minutes each with visual walkthroughs).</li>
+        </ul>
+        <div class="slot-merge-note">
+          <strong>Coverage:</strong> Data cleaning, missing-value imputation, scaling, and data transformation. Supplementary lesson notes are not included in this edition.
+        </div>
+      </div>
+
+      <!-- ACTIVE RECALL CHECKPOINTS: MODULE 4 -->
+      <div class="recall-section">
+        <div class="recall-banner">Active Recall Checkpoints &mdash; Module 4</div>
+        <details class="recall-card">
+          <summary>Q4.1: Why does C4.5 replace Information Gain with Gain Ratio conceptually?</summary>
+          <div class="recall-answer">
+            Information Gain is biased toward attributes with many distinct outcomes (e.g., unique IDs), because partitioning into many tiny subsets yields artificially pure leaves. <strong>Gain Ratio</strong> normalizes Information Gain by the attribute's split information, penalizing attributes that fragment the dataset into excessive branches.
+          </div>
+        </details>
+        <details class="recall-card">
+          <summary>Q4.2: Contrast Bagging vs. Boosting across sampling mechanism, classifier weighting, and overfitting risk, and note how the slides define Random Forests.</summary>
+          <div class="recall-answer">
+            <strong>Bagging</strong> trains classifiers in parallel on independent bootstrap samples drawn uniformly with replacement and aggregates via unweighted majority vote, reducing variance and resisting noise. <strong>Boosting (AdaBoost)</strong> trains classifiers sequentially, starting with equal tuple weights (1/d), increasing weights on misclassified tuples after each round, and weighting each classifier's vote by its accuracy&mdash;reducing bias at the risk of overfitting noisy outliers. The course slides explicitly define <strong>Random Forests</strong> as combining a set of <em>heterogeneous</em> classifiers.
+          </div>
+        </details>
+        <details class="recall-card">
+          <summary>Q4.3: How can a cubic polynomial regression model be solved using linear regression, and what makes a nonlinear model "intractable"?</summary>
+          <div class="recall-answer">
+            A polynomial model like y = w<sub>0</sub> + w<sub>1</sub>x + w<sub>2</sub>x&sup2; + w<sub>3</sub>x&sup3; is converted into a multiple linear regression model by defining transformed variables x<sub>2</sub> = x&sup2; and x<sub>3</sub> = x&sup3;. By contrast, an <strong>intractable nonlinear model</strong>&mdash;such as a <em>sum of exponential terms</em>&mdash;cannot be algebraically linearized and requires complex iterative least-squares optimization.
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODULE 5: MODEL EVALUATION & CONFUSION MATRIX MASTERY (WEEK 5)        -->
+    <!-- ===================================================================== -->
+    <section class="module-section" id="module-5">
+      <div class="module-header">
+        <div>
+          <span class="module-kicker">Module 05 &bull; Quantitative Classifier Evaluation</span>
+          <h2>Model Evaluation &amp; Confusion Matrix Mastery</h2>
+        </div>
+        <span class="week-pill">Week 5 &bull; Evaluation Metrics</span>
+      </div>
+
+      <h3>5.1 Confusion Matrix Structure &amp; Exact Performance Formulas</h3>
+      <p>Given P actual positive instances (TP + FN) and N actual negative instances (TN + FP), every binary classifier outcome falls into one of four cells:</p>
+      <ul>
+        <li><strong>True Positives (TP):</strong> Actual positive tuples (e.g., Malware / Attack) correctly labeled as Positive.</li>
+        <li><strong>True Negatives (TN):</strong> Actual negative tuples (e.g., Benign / Normal) correctly labeled as Negative.</li>
+        <li><strong>False Positives (FP &mdash; False Alarm):</strong> Actual negative tuples incorrectly labeled as Positive.</li>
+        <li><strong>False Negatives (FN &mdash; Missed Threat):</strong> Actual positive tuples mislabeled as Negative.</li>
+      </ul>
+
+      <div class="formula-card">
+        <div class="formula-label">Canonical Classifier Evaluation Equations</div>
+        <div class="formula-math" tabindex="0" role="region" aria-label="Formula">
+          <strong>Accuracy (Recognition Rate):</strong> &nbsp; Accuracy = (TP + TN) / (P + N) = (TP + TN) / (TP + TN + FP + FN)<br />
+          <strong>Error Rate (Misclassification Rate):</strong> &nbsp; Error Rate = (FP + FN) / (P + N) = 1 &minus; Accuracy<br />
+          <strong>Precision:</strong> &nbsp; Precision = TP / (TP + FP)<br />
+          <strong>Recall (Sensitivity / True Positive Rate):</strong> &nbsp; Recall = TP / P = TP / (TP + FN)<br />
+          <strong>Specificity (True Negative Rate):</strong> &nbsp; Specificity = TN / N = TN / (TN + FP)<br />
+          <strong>F1-Score (F-Measure &mdash; Harmonic Mean):</strong> &nbsp; F<sub>1</sub> = (2 &times; Precision &times; Recall) / (Precision + Recall) = 2TP / (2TP + FP + FN)<br />
+          <strong>General F<sub>&beta;</sub> Measure:</strong> &nbsp; F<sub>&beta;</sub> = ((1 + &beta;<sup>2</sup>) &times; Precision &times; Recall) / (&beta;<sup>2</sup> &times; Precision + Recall)<br />
+          <strong>Prevalence-Weighted Accuracy:</strong> &nbsp; Accuracy = Sensitivity &times; (pos / (pos + neg)) + Specificity &times; (neg / (pos + neg))
+        </div>
+        <p style="margin-bottom:0; font-size:0.86rem;"><strong>Multi-Class Notation &amp; Cost-Benefit Framing:</strong> For m classes, entry CM<sub>i,j</sub> in a confusion matrix counts tuples of actual class i predicted as class j. Breaking overall accuracy into prevalence-weighted Sensitivity and Specificity supports <strong>cost-benefit analysis</strong> when False Negatives and False Positives carry very different costs. <em>(Reference equations only&mdash;focus on interpreting what each metric measures.)</em></p>
+      </div>
+
+      <!-- DIAGRAM 5: CONFUSION MATRIX & METRIC DERIVATION MAP -->
+      <div class="svg-card">
+        <div class="svg-caption">
+          <span class="svg-title">Figure 5.1 &mdash; Confusion Matrix &amp; Metric Derivation Map</span>
+          <span class="svg-tag">Module 5 &bull; Custom SVG</span>
+        </div>
+        <div class="svg-scroll" tabindex="0" role="region" aria-label="Confusion Matrix and Metric Derivation Map">
+        <svg viewBox="0 0 880 340" width="100%" preserveAspectRatio="xMidYMid meet" style="max-width: 880px;" role="img" aria-label="Confusion Matrix and Metric Derivation Map">
+          <title>Confusion Matrix and Metric Derivation Map</title>
+          <defs>
+            <marker id="arrowMap5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#62535F" />
+            </marker>
+          </defs>
+
+          <!-- Matrix Headers -->
+          <text x="275" y="28" text-anchor="middle" font-size="13" font-weight="800" fill="#262229">Predicted Class</text>
+          <text x="195" y="52" text-anchor="middle" font-size="12" font-weight="700" fill="#3D5442">Predicted Positive (1)</text>
+          <text x="355" y="52" text-anchor="middle" font-size="12" font-weight="700" fill="#74484D">Predicted Negative (0)</text>
+
+          <text x="34" y="150" text-anchor="middle" font-size="13" font-weight="800" fill="#262229" transform="rotate(-90 34 150)">Actual Class</text>
+          <text x="82" y="102" text-anchor="middle" font-size="12" font-weight="700" fill="#262229">Actual</text>
+          <text x="82" y="118" text-anchor="middle" font-size="12" font-weight="700" fill="#262229">Positive (P)</text>
+
+          <text x="82" y="192" text-anchor="middle" font-size="12" font-weight="700" fill="#262229">Actual</text>
+          <text x="82" y="208" text-anchor="middle" font-size="12" font-weight="700" fill="#262229">Negative (N)</text>
+
+          <!-- 2x2 Matrix Cells -->
+          <!-- TP -->
+          <rect x="120" y="64" width="150" height="82" rx="8" fill="#E7EFE5" stroke="#718674" stroke-width="2" />
+          <text x="195" y="96" text-anchor="middle" font-size="16" font-weight="800" fill="#3D5442">TP</text>
+          <text x="195" y="116" text-anchor="middle" font-size="12" font-weight="700" fill="#3D5442">True Positive</text>
+          <text x="195" y="133" text-anchor="middle" font-size="12" fill="#3D5442">Detected Threat</text>
+
+          <!-- FN -->
+          <rect x="280" y="64" width="150" height="82" rx="8" fill="#F5E7E5" stroke="#B36F79" stroke-width="2" />
+          <text x="355" y="96" text-anchor="middle" font-size="16" font-weight="800" fill="#74484D">FN</text>
+          <text x="355" y="116" text-anchor="middle" font-size="12" font-weight="700" fill="#74484D">False Negative</text>
+          <text x="355" y="133" text-anchor="middle" font-size="12" fill="#74484D">Missed Attack</text>
+
+          <!-- FP -->
+          <rect x="120" y="156" width="150" height="82" rx="8" fill="#F8EEDC" stroke="#BC9253" stroke-width="2" />
+          <text x="195" y="188" text-anchor="middle" font-size="16" font-weight="800" fill="#694E24">FP</text>
+          <text x="195" y="208" text-anchor="middle" font-size="12" font-weight="700" fill="#694E24">False Positive</text>
+          <text x="195" y="225" text-anchor="middle" font-size="12" fill="#694E24">False Alarm</text>
+
+          <!-- TN -->
+          <rect x="280" y="156" width="150" height="82" rx="8" fill="#FBE9E3" stroke="#EE8B73" stroke-width="2" />
+          <text x="355" y="188" text-anchor="middle" font-size="16" font-weight="800" fill="#51404A">TN</text>
+          <text x="355" y="208" text-anchor="middle" font-size="12" font-weight="700" fill="#51404A">True Negative</text>
+          <text x="355" y="225" text-anchor="middle" font-size="12" fill="#982F22">Correct Benign</text>
+
+          <!-- Bottom Bracket: Precision (Column 1: TP + FP) -->
+          <path d="M 195 242 L 195 268 L 495 268" fill="none" stroke="#BC9253" stroke-width="2" marker-end="url(#arrowMap5)" />
+          <text x="195" y="286" text-anchor="middle" font-size="12" font-weight="700" fill="#694E24">Col 1 = TP + FP</text>
+
+          <!-- Right Metric Derivation Boxes -->
+          <rect x="505" y="26" width="356" height="58" rx="8" fill="#EDF2EA" stroke="#718674" stroke-width="1.5" />
+          <text x="520" y="49" font-size="13" font-weight="800" fill="#3D5442">Recall (Sensitivity) = TP / (TP + FN)</text>
+          <text x="520" y="69" font-size="12" fill="#514B50">Row 1 fraction: catches actual attacks (minimizes FN)</text>
+
+          <rect x="505" y="96" width="356" height="58" rx="8" fill="#FBE9E3" stroke="#EE8B73" stroke-width="1.5" />
+          <text x="520" y="119" font-size="13" font-weight="800" fill="#51404A">Specificity (TNR) = TN / (TN + FP)</text>
+          <text x="520" y="139" font-size="12" fill="#514B50">Row 2 fraction: correctly clears benign traffic</text>
+
+          <rect x="505" y="166" width="356" height="58" rx="8" fill="#F7F8F2" stroke="#262229" stroke-width="1.5" />
+          <text x="520" y="189" font-size="13" font-weight="800" fill="#262229">Accuracy = (TP + TN) / (TP + TN + FP + FN)</text>
+          <text x="520" y="209" font-size="12" fill="#514B50">Main diagonal sum over all N test instances</text>
+
+          <rect x="505" y="236" width="356" height="84" rx="8" fill="#F1EBEF" stroke="#62535F" stroke-width="1.5" />
+          <text x="520" y="259" font-size="13" font-weight="800" fill="#514350">Precision = TP / (TP + FP)</text>
+          <text x="520" y="281" font-size="13" font-weight="800" fill="#62535F">F1-Score = 2 &middot; (Prec &middot; Rec) / (Prec + Rec)</text>
+          <text x="520" y="303" font-size="12" fill="#514B50">Balances missed threats (FN) vs. alert fatigue (FP)</text>
+
+          <!-- Connector Lines from Matrix Rows to Boxes -->
+          <line x1="432" y1="90" x2="498" y2="55" stroke="#718674" stroke-width="2" marker-end="url(#arrowMap5)" />
+          <line x1="432" y1="185" x2="498" y2="125" stroke="#EE8B73" stroke-width="2" marker-end="url(#arrowMap5)" />
+          <line x1="432" y1="145" x2="498" y2="195" stroke="#262229" stroke-width="2" marker-end="url(#arrowMap5)" />
+        </svg>
+        </div>
+      </div>
+
+      <h3>5.2 Worked SOC Malware Detection Example &amp; Decision Trade-Offs</h3>
+      <div class="info-card blue">
+        <div class="info-card-title">Course Slide Benchmark Examples (Interpretation Check)</div>
+        <ul style="margin-bottom:0;">
+          <li><strong>Imbalanced Medical Diagnosis (N = 10,000; 300 yes, 9,700 no):</strong> TP=90, FN=210, FP=140, TN=9,560 &rarr; Overall Accuracy is <strong>96.50%</strong> and Specificity is <strong>98.56%</strong>, yet Sensitivity is only <strong>30.00%</strong> (misses 70% of positive cases!).</li>
+          <li><strong>Balanced Disease Test (N = 2,000; 1,000 pos, 1,000 neg):</strong> TP=820, FN=180, FP=150, TN=850 &rarr; Accuracy = <strong>83.5%</strong>, Precision = <strong>84.5%</strong>, Recall = <strong>82.0%</strong>, F1 = <strong>83.2%</strong>.</li>
+          <li><strong><code>buy_computer</code> Classifier (N = 10,000):</strong> TP=6,954, FN=46, FP=412, TN=2,588 &rarr; Accuracy = <strong>95.52%</strong> (Error Rate = <strong>4.48%</strong>), Sensitivity = <strong>99.34%</strong>, Specificity = <strong>86.27%</strong>.</li>
+        </ul>
+      </div>
+
+      <div class="worked-box">
+        <div class="worked-badge">Worked Numerical Example &bull; SOC Malware Classifier (N = 1,000 Samples)</div>
+        <p>Suppose an intrusion/malware classifier evaluates 1,000 applications (200 Actual Malware, 800 Actual Benign) and yields: <strong>TP = 180</strong>, <strong>FN = 20</strong>, <strong>FP = 15</strong>, <strong>TN = 785</strong>.</p>
+        <ul>
+          <li><strong>Accuracy:</strong> (180 + 785 / 1000) = (965 / 1000) = <strong>96.50%</strong> &nbsp;|&nbsp; <strong>Error Rate:</strong> (15 + 20 / 1000) = <strong>3.50%</strong></li>
+          <li><strong>Precision:</strong> (180 / 180 + 15) = (180 / 195) &approx; <strong>92.31%</strong> (of 195 alerts triggered, 92.31% are true malware)</li>
+          <li><strong>Recall (Sensitivity):</strong> (180 / 180 + 20) = (180 / 200) = <strong>90.00%</strong> (catches 90.00% of all actual malware; 20 slip past)</li>
+          <li><strong>Specificity:</strong> (785 / 785 + 15) = (785 / 800) = <strong>98.12%</strong> (correctly clears 98.12% of benign apps)</li>
+          <li><strong>F1-Score:</strong> 2 &times; (0.9231 &times; 0.9000) / (0.9231 + 0.9000) = 1.6615 / 1.8231 &approx; <strong>91.14%</strong></li>
+        </ul>
+      </div>
+
+      <div class="info-card amber">
+        <div class="info-card-title">Critical Cybersecurity Trade-Off: Recall (Minimizing FN) vs. Precision (SOC Alert Fatigue)</div>
+        <ul>
+          <li><strong>Why Accuracy Alone Misleads on Imbalanced Security Data (Imbalanced Detection Trade-off):</strong> In real networks where 97% of traffic is benign, a naive classifier predicting "Benign" for almost everything can achieve 96.50% accuracy while suffering 30.00% sensitivity (missing 70% of attacks!).</li>
+          <li><strong>Minimizing False Negatives (Maximizing Recall):</strong> In malware and intrusion detection, a <strong>False Negative</strong> means ransomware, spyware, or an active breach executes undetected&mdash;incurring catastrophic organizational loss. Thus, high <strong>Recall</strong> is the primary security imperative.</li>
+          <li><strong>Managing False Positives (Maintaining Precision):</strong> Conversely, aggressive thresholds that flood the SOC with <strong>False Positives</strong> cause <strong>alert fatigue</strong>, desensitizing analysts and delaying response to genuine incidents. The <strong>F1-Score</strong> (or F<sub>&beta;</sub> with &beta; &gt; 1 when Recall is weighted higher) provides the balanced operational benchmark.</li>
+        </ul>
+      </div>
+
+      <!-- ACTIVE RECALL CHECKPOINTS: MODULE 5 -->
+      <div class="recall-section">
+        <div class="recall-banner">Active Recall Checkpoints &mdash; Module 5</div>
+        <details class="recall-card">
+          <summary>Q5.1: Why can a malware detector have 96.5% overall accuracy yet be operationally unacceptable in a SOC?</summary>
+          <div class="recall-answer">
+            Because cybersecurity datasets are heavily class-imbalanced (benign events far outnumber attacks). A model can classify almost all benign events correctly (high <strong>Specificity</strong> and high overall <strong>Accuracy</strong>) while failing to detect the minority malicious class (low <strong>Recall / Sensitivity</strong> and high <strong>False Negatives</strong>), allowing real intrusions to bypass defenses undetected.
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODULE 6: APPLIED SECURITY ANALYTICS IN PYTHON (WEEK 6)               -->
+    <!-- ===================================================================== -->
+    <section class="module-section" id="module-6">
+      <div class="module-header">
+        <div>
+          <span class="module-kicker">Module 06 &bull; End-to-End Python Implementation</span>
+          <h2>Applied Security Analytics in Python (<code>drebin215.csv</code>)</h2>
+        </div>
+        <span class="week-pill">Week 6 &bull; Applied Python Walkthrough</span>
+      </div>
+
+      <h3>6.1 Core Python Data Science Stack &amp; Drebin-215 Dataset Anatomy</h3>
+      <ul>
+        <li><strong>Core Libraries:</strong> <code>pandas</code> (tabular ingestion, sentinel replacement, label mapping), <code>numpy</code> (numerical arrays &amp; <code>np.nan</code> representation), <code>matplotlib</code> &amp; <code>seaborn</code> (class countplots, confusion matrix heatmaps, metric bar charts), and <code>scikit-learn</code> (<code>train_test_split</code>, <code>SimpleImputer</code>, <code>DecisionTreeClassifier</code>, <code>plot_tree</code>, and classification metrics).</li>
+        <li><strong>Drebin-215 Dataset Specifications (15,036 Android Apps &times; 216 Columns):</strong>
+          <ul>
+            <li><strong>Class Balance:</strong> <code>9,476</code> Benign apps (<code>"B"</code> &rarr; <code>0</code>, <strong>63.02%</strong>) vs. <code>5,560</code> Malicious apps (<code>"S"</code> &rarr; <code>1</code>, <strong>36.98%</strong>) across <strong>179 malware families</strong>.</li>
+            <li><strong>215 Static-Analysis Binary Features</strong> (<code>0</code> = absent, <code>1</code> = present, extracted without executing the APK) grouped into <strong>4 categories</strong>:
+              <ol>
+                <li><strong>Manifest Permissions (113 features):</strong> Permissions requested in <code>AndroidManifest.xml</code> (e.g., <code>SEND_SMS</code>, <code>READ_PHONE_STATE</code>, <code>ACCESS_FINE_LOCATION</code>).</li>
+                <li><strong>API Call Signatures (73 features):</strong> Android system functions referenced (e.g., <code>transact</code>, <code>onServiceConnected</code>, <code>android.telephony.gsm.SmsManager</code>).</li>
+                <li><strong>Intents (23 features):</strong> Inter-component communication actions.</li>
+                <li><strong>Command Signatures (6 features):</strong> References to OS shell commands (e.g., <code>chmod</code>).</li>
+              </ol>
+            </li>
+          </ul>
+        </li>
+      </ul>
+
+      <!-- DIAGRAM 6: LEAK-FREE SCIKIT-LEARN PIPELINE -->
+      <div class="svg-card">
+        <div class="svg-caption">
+          <span class="svg-title">Figure 6.1 &mdash; Leak-Free Scikit-Learn ML Pipeline on <code>drebin215.csv</code></span>
+          <span class="svg-tag">Module 6 &bull; Custom SVG</span>
+        </div>
+        <div class="svg-scroll" tabindex="0" role="region" aria-label="Leak-Free Scikit-Learn ML Pipeline for Drebin-215">
+        <svg viewBox="0 0 880 350" width="100%" preserveAspectRatio="xMidYMid meet" style="max-width: 880px;" role="img" aria-label="Leak-Free Scikit-Learn ML Pipeline for Drebin-215">
+          <title>Leak-Free Scikit-Learn ML Pipeline for Drebin-215</title>
+          <defs>
+            <marker id="arrowPy6" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#EE8B73" />
+            </marker>
+            <marker id="arrowGreen6" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#718674" />
+            </marker>
+          </defs>
+
+          <!-- Step 1: Ingest & Normalize -->
+          <rect x="18" y="34" width="195" height="96" rx="9" fill="#FBE9E3" stroke="#EE8B73" stroke-width="1.6" />
+          <text x="115" y="57" text-anchor="middle" font-size="12" font-weight="800" fill="#51404A">1. Ingest &amp; Clean</text>
+          <text x="115" y="76" text-anchor="middle" font-size="12" fill="#514B50">read_csv(low_memory=False)</text>
+          <text x="115" y="94" text-anchor="middle" font-size="12" fill="#514B50">replace("?", np.nan)</text>
+          <text x="115" y="112" text-anchor="middle" font-size="12" font-weight="700" fill="#982F22">15,036 &times; 216 (5 NaNs)</text>
+
+          <line x1="213" y1="82" x2="245" y2="82" stroke="#EE8B73" stroke-width="2.2" marker-end="url(#arrowPy6)" />
+
+          <!-- Step 2: Stratified Split -->
+          <rect x="252" y="34" width="205" height="96" rx="9" fill="#F1EBEF" stroke="#62535F" stroke-width="1.6" />
+          <text x="354" y="57" text-anchor="middle" font-size="12" font-weight="800" fill="#514350">2. Stratified Split (70/30)</text>
+          <text x="354" y="76" text-anchor="middle" font-size="12" fill="#514B50">test_size=0.30, stratify=y</text>
+          <text x="354" y="94" text-anchor="middle" font-size="12" fill="#514B50">Train: (10,525, 215)</text>
+          <text x="354" y="112" text-anchor="middle" font-size="12" fill="#514B50">Test: (4,511, 215)</text>
+
+          <!-- Split Branches to Train & Test Imputation -->
+          <path d="M 354 130 L 354 168 L 210 168 L 210 192" fill="none" stroke="#718674" stroke-width="2" marker-end="url(#arrowGreen6)" />
+          <path d="M 354 130 L 354 168 L 500 168 L 500 192" fill="none" stroke="#EE8B73" stroke-width="2" marker-end="url(#arrowPy6)" />
+
+          <!-- Train Imputation Box -->
+          <rect x="75" y="200" width="265" height="118" rx="9" fill="#EDF2EA" stroke="#718674" stroke-width="1.8" />
+          <text x="207" y="224" text-anchor="middle" font-size="12" font-weight="800" fill="#3D5442">3a. Fit + Transform Train Only</text>
+          <text x="207" y="244" text-anchor="middle" font-size="12" font-weight="700" fill="#3D5442">imputer.fit_transform(X_train)</text>
+          <text x="207" y="264" text-anchor="middle" font-size="12" fill="#514B50">Learns mode from X_train only</text>
+          <text x="207" y="284" text-anchor="middle" font-size="12" fill="#514B50">&rarr; model.fit(X_train, y_train)</text>
+          <text x="207" y="303" text-anchor="middle" font-size="12" font-weight="700" fill="#3D5442">DecisionTree(criterion="gini")</text>
+
+          <!-- Test Imputation Box -->
+          <rect x="368" y="200" width="265" height="118" rx="9" fill="#F9F2E4" stroke="#BC9253" stroke-width="1.8" />
+          <text x="500" y="224" text-anchor="middle" font-size="12" font-weight="800" fill="#694E24">3b. Transform Test (Zero Leakage)</text>
+          <text x="500" y="244" text-anchor="middle" font-size="12" font-weight="700" fill="#694E24">imputer.transform(X_test)</text>
+          <text x="500" y="264" text-anchor="middle" font-size="12" fill="#514B50">Applies X_train modes to X_test</text>
+          <text x="500" y="284" text-anchor="middle" font-size="12" fill="#514B50">&rarr; y_pred = model.predict(X_test)</text>
+          <text x="500" y="303" text-anchor="middle" font-size="12" font-weight="700" fill="#694E24">No test stats leak into training!</text>
+
+          <!-- Arrow to Evaluation Box -->
+          <path d="M 633 259 L 664 259" fill="none" stroke="#EE8B73" stroke-width="2.2" marker-end="url(#arrowPy6)" />
+
+          <!-- Step 4: Evaluation Output -->
+          <rect x="672" y="176" width="190" height="146" rx="9" fill="#262229" stroke="#F4B5A3" stroke-width="2" />
+          <text x="767" y="201" text-anchor="middle" font-size="12" font-weight="800" fill="#F4B5A3">4. Verified Metrics</text>
+          <text x="767" y="225" text-anchor="middle" font-size="12" fill="#F7F8F2">Accuracy: 97.34%</text>
+          <text x="767" y="246" text-anchor="middle" font-size="12" fill="#F7F8F2">Precision: 95.96%</text>
+          <text x="767" y="267" text-anchor="middle" font-size="12" fill="#F7F8F2">Recall: 96.88%</text>
+          <text x="767" y="288" text-anchor="middle" font-size="12" fill="#F7F8F2">F1-Score: 96.42%</text>
+          <text x="767" y="309" text-anchor="middle" font-size="12" fill="#C6D5C8">CM: [[2775, 68], [52, 1616]]</text>
+        </svg>
+        </div>
+      </div>
+
+      <h3>6.2 Annotated Python Walkthrough: Malware Classification (<code>drebin215.csv</code>)</h3>
+
+      <!-- STEP 1 & 2 CODE -->
+      <div class="code-step">
+        <div class="code-step-header">
+          <span>Stage 1 &amp; 2: Ingestion, Sentinel Replacement &amp; Numeric Coercion</span>
+          <span class="code-step-badge">drebin215.csv &rarr; (15036, 216)</span>
+        </div>
+        <pre class="code-block" tabindex="0"><span class="kw">import</span> pandas <span class="kw">as</span> pd
+<span class="kw">import</span> numpy <span class="kw">as</span> np
+
+data = pd.<span class="fn">read_csv</span>(<span class="st">"drebin215.csv"</span>, low_memory=<span class="kw">False</span>)
+data.<span class="fn">replace</span>(<span class="st">"?"</span>, np.nan, inplace=<span class="kw">True</span>)
+data = data[data[<span class="st">"class"</span>].<span class="fn">isin</span>([<span class="st">"B"</span>, <span class="st">"S"</span>])].<span class="fn">copy</span>()
+data[<span class="st">"class"</span>] = data[<span class="st">"class"</span>].<span class="fn">map</span>({<span class="st">"B"</span>: <span class="nu">0</span>, <span class="st">"S"</span>: <span class="nu">1</span>})
+
+X = data.<span class="fn">drop</span>(<span class="st">"class"</span>, axis=<span class="nu">1</span>)
+y = data[<span class="st">"class"</span>]
+X = X.<span class="fn">apply</span>(pd.to_numeric, errors=<span class="st">"coerce"</span>)
+<span class="fn">print</span>(<span class="st">"Missing values:"</span>, X.<span class="fn">isna</span>().<span class="fn">sum</span>().<span class="fn">sum</span>())</pre>
+        <div class="code-explain">
+          <ul>
+            <li><code>low_memory=False</code> prevents mixed-type chunk inference warnings caused by string sentinel <code>"?"</code> entries inside otherwise binary <code>0/1</code> columns.</li>
+            <li><code>data.replace("?", np.nan, inplace=True)</code> normalizes string missing markers into standard IEEE <code>NaN</code> values; <code>pd.to_numeric(..., errors="coerce")</code> converts all 215 feature columns into numeric types, revealing <strong>5 missing values</strong> total across <code>X</code>.</li>
+            <li><code>data["class"].map({"B": 0, "S": 1})</code> encodes Benign as negative class <code>0</code> (<code>9,476</code> apps) and Malware as positive class <code>1</code> (<code>5,560</code> apps).</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- STEP 3 & 4 CODE -->
+      <div class="code-step">
+        <div class="code-step-header">
+          <span>Stage 3 &amp; 4: Stratified Splitting &amp; Leak-Free Mode Imputation</span>
+          <span class="code-step-badge">Train: (10525, 215) | Test: (4511, 215)</span>
+        </div>
+        <pre class="code-block" tabindex="0"><span class="kw">from</span> sklearn.model_selection <span class="kw">import</span> train_test_split
+<span class="kw">from</span> sklearn.impute <span class="kw">import</span> SimpleImputer
+
+X_train, X_test, y_train, y_test = <span class="fn">train_test_split</span>(
+    X, y, test_size=<span class="nu">0.30</span>, random_state=<span class="nu">42</span>, stratify=y
+)
+
+imputer = <span class="fn">SimpleImputer</span>(strategy=<span class="st">"most_frequent"</span>)
+X_train = imputer.<span class="fn">fit_transform</span>(X_train)
+X_test = imputer.<span class="fn">transform</span>(X_test)</pre>
+        <div class="code-explain">
+          <ul>
+            <li><code>stratify=y</code> guarantees that both the 70% training partition (<code>10,525</code> samples) and 30% test partition (<code>4,511</code> samples) preserve the exact <code>63.02% / 36.98%</code> Benign-to-Malware class distribution.</li>
+            <li><strong>Preventing Data Leakage:</strong> Calling <code>imputer.fit_transform(X_train)</code> computes the most frequent binary value (<code>0</code> or <code>1</code>) strictly from <code>X_train</code>, while <code>imputer.transform(X_test)</code> applies those learned training modes to <code>X_test</code> without ever inspecting test-set statistics.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- STEP 5 CODE -->
+      <div class="code-step">
+        <div class="code-step-header">
+          <span>Stage 5: Decision Tree Training (Gini Index) &amp; Evaluation</span>
+          <span class="code-step-badge">Accuracy: 97.34% | F1: 96.42%</span>
+        </div>
+        <pre class="code-block" tabindex="0"><span class="kw">from</span> sklearn.tree <span class="kw">import</span> DecisionTreeClassifier, plot_tree
+<span class="kw">from</span> sklearn.metrics <span class="kw">import</span> (
+    accuracy_score, precision_score, recall_score,
+    f1_score, confusion_matrix, classification_report
+)
+
+model = <span class="fn">DecisionTreeClassifier</span>(criterion=<span class="st">"gini"</span>, random_state=<span class="nu">42</span>)
+model.<span class="fn">fit</span>(X_train, y_train)
+y_pred = model.<span class="fn">predict</span>(X_test)
+
+accuracy  = <span class="fn">accuracy_score</span>(y_test, y_pred)
+precision = <span class="fn">precision_score</span>(y_test, y_pred)
+recall    = <span class="fn">recall_score</span>(y_test, y_pred)
+f1        = <span class="fn">f1_score</span>(y_test, y_pred)
+cm        = <span class="fn">confusion_matrix</span>(y_test, y_pred)</pre>
+        <div class="code-explain">
+          <ul>
+            <li><code>criterion="gini"</code> instructs CART to choose binary feature splits maximizing Gini impurity reduction (&Delta;Gini). On <code>drebin215.csv</code>, the induced root split is <code>transact &lt;= 0.5</code> (gini = 0.466, samples = 10,525, value = [6633, 3892]), branching to <code>READ_PHONE_STATE &lt;= 0.5</code> and <code>android.telephony.gsm.SmsManager &lt;= 0.5</code>.</li>
+            <li><strong>Slide Deck Note:</strong> The overview pipeline diagram on Week 6&ndash;7 Slide 7 labels the model box as <code>SVM classifier</code>, whereas the actual Python implementation and verified outputs (<code>97.34%</code> accuracy) use <code>DecisionTreeClassifier(criterion="gini")</code>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- STEP 6 CODE: VISUALIZATION & TREE PLOTTING -->
+      <div class="code-step">
+        <div class="code-step-header">
+          <span>Stage 6: Class Distribution, Heatmap, Metric Bar Chart &amp; <code>plot_tree()</code></span>
+          <span class="code-step-badge">matplotlib &bull; seaborn &bull; max_depth=3</span>
+        </div>
+        <pre class="code-block" tabindex="0"><span class="cm"># 1. Class distribution countplot</span>
+plt.<span class="fn">figure</span>(figsize=(<span class="nu">6</span>, <span class="nu">4</span>))
+sns.<span class="fn">countplot</span>(x=y)
+plt.<span class="fn">xticks</span>([<span class="nu">0</span>, <span class="nu">1</span>], [<span class="st">"Benign"</span>, <span class="st">"Malware"</span>])
+plt.<span class="fn">title</span>(<span class="st">"Drebin-215 Class Distribution"</span>)
+plt.<span class="fn">show</span>()
+
+<span class="cm"># 2. Confusion matrix heatmap</span>
+plt.<span class="fn">figure</span>(figsize=(<span class="nu">6</span>, <span class="nu">5</span>))
+sns.<span class="fn">heatmap</span>(cm, annot=<span class="kw">True</span>, fmt=<span class="st">"d"</span>, cmap=<span class="st">"Blues"</span>,
+            xticklabels=[<span class="st">"Benign"</span>, <span class="st">"Malware"</span>],
+            yticklabels=[<span class="st">"Benign"</span>, <span class="st">"Malware"</span>])
+plt.<span class="fn">title</span>(<span class="st">"Decision Tree Confusion Matrix"</span>)
+plt.<span class="fn">show</span>()
+
+<span class="cm"># 3. Performance metrics bar chart</span>
+metrics_names = [<span class="st">"Accuracy"</span>, <span class="st">"Precision"</span>, <span class="st">"Recall"</span>, <span class="st">"F1-score"</span>]
+metrics_values = [accuracy * <span class="nu">100</span>, precision * <span class="nu">100</span>, recall * <span class="nu">100</span>, f1 * <span class="nu">100</span>]
+plt.<span class="fn">figure</span>(figsize=(<span class="nu">8</span>, <span class="nu">5</span>))
+bars = plt.<span class="fn">bar</span>(metrics_names, metrics_values, color=[<span class="st">"royalblue"</span>, <span class="st">"green"</span>, <span class="st">"orange"</span>, <span class="st">"purple"</span>])
+<span class="kw">for</span> bar <span class="kw">in</span> bars:
+    value = bar.<span class="fn">get_height</span>()
+    plt.<span class="fn">text</span>(bar.<span class="fn">get_x</span>() + bar.<span class="fn">get_width</span>() / <span class="nu">2</span>, value + <span class="nu">0.5</span>, <span class="st">f"{value:.2f}%"</span>, ha=<span class="st">"center"</span>)
+plt.<span class="fn">ylim</span>(<span class="nu">0</span>, <span class="nu">110</span>)
+plt.<span class="fn">show</span>()
+
+<span class="cm"># 4. Visualize top 3 levels of the trained Decision Tree</span>
+plt.<span class="fn">figure</span>(figsize=(<span class="nu">22</span>, <span class="nu">12</span>))
+<span class="fn">plot_tree</span>(
+    model,
+    feature_names=imputer.<span class="fn">get_feature_names_out</span>(X.columns),
+    class_names=[<span class="st">"Benign"</span>, <span class="st">"Malware"</span>],
+    filled=<span class="kw">True</span>, rounded=<span class="kw">True</span>, max_depth=<span class="nu">3</span>, fontsize=<span class="nu">9</span>
+)
+plt.<span class="fn">title</span>(<span class="st">"Decision Tree for Android Malware Detection"</span>)
+plt.<span class="fn">show</span>()</pre>
+        <div class="code-explain">
+          <ul>
+            <li><code>max_depth=3</code> keeps the plotted decision tree readable by showing only the top three splitting levels instead of every leaf.</li>
+            <li><code>imputer.get_feature_names_out(X.columns)</code> restores the original 215 feature names (e.g., <code>transact</code>, <code>READ_PHONE_STATE</code>) after <code>SimpleImputer</code> converts <code>X_train</code> into a NumPy array.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h4>Verified Console Output &amp; Test Confusion Matrix (<code>drebin215.csv</code>)</h4>
+      <pre class="terminal-out" tabindex="0">Dataset shape: (15036, 216)
+Missing values: 5
+class:  0 (Benign) = 9476  |  1 (Malware) = 5560
+Training set: (10525, 215)  |  Testing set: (4511, 215)
+
+Accuracy:  97.34%
+Precision: 95.96%
+Recall:    96.88%
+F1-score:  96.42%
+
+Classification Report:
+              precision    recall  f1-score   support
+      Benign       0.98      0.98      0.98      2843
+     Malware       0.96      0.97      0.96      1668
+    accuracy                           0.97      4511
+   macro avg       0.97      0.97      0.97      4511
+weighted avg       0.97      0.97      0.97      4511
+
+Confusion Matrix (Actual Rows x Predicted Cols):
+  Actual Benign  (0):  TN = 2775  |  FP = 68
+  Actual Malware (1):  FN = 52    |  TP = 1616</pre>
+
+      <!-- SUPPLEMENTARY LESSONS: WEEK 6 -->
+      <div class="supplement-panel" id="slot-m6-vid">
+        <div class="slot-header">
+          <span class="slot-id-badge">WEEK 6 &bull; EXTRA LESSONS</span>
+          <span class="slot-status">3 recorded segments &bull; notes not included</span>
+        </div>
+        <h4>Week 6 Supplementary Lessons</h4>
+        <ul>
+          <li><strong>Lesson focus:</strong> <em>Basics of Machine Learning</em> (3 micro-lectures, ~5&ndash;7 minutes each with visual walkthroughs).</li>
+        </ul>
+        <div class="slot-merge-note">
+          <strong>Coverage:</strong> Introductory machine-learning concepts and the end-to-end ML workflow. Supplementary lesson notes are not included in this edition.
+        </div>
+      </div>
+
+      <!-- ACTIVE RECALL CHECKPOINTS: MODULE 6 -->
+      <div class="recall-section">
+        <div class="recall-banner">Active Recall Checkpoints &mdash; Module 6</div>
+        <details class="recall-card">
+          <summary>Q6.1: Why must <code>SimpleImputer</code> use <code>.fit_transform(X_train)</code> on the training set and <code>.transform(X_test)</code> on the test set?</summary>
+          <div class="recall-answer">
+            Fitting the imputer on the full dataset before splitting or refitting on <code>X_test</code> causes <strong>data leakage</strong>&mdash;allowing distributional statistics (most-frequent feature modes) from the unseen test set to influence training preprocessing. Fitting strictly on <code>X_train</code> and applying <code>.transform(X_test)</code> mirrors real-world deployment where unseen apps arrive one at a time.
+          </div>
+        </details>
+        <details class="recall-card">
+          <summary>Q6.2: Verify Precision and Recall directly from the Drebin-215 test confusion matrix (TN=2775, FP=68, FN=52, TP=1616).</summary>
+          <div class="recall-answer">
+            <strong>Precision</strong> = TP / (TP + FP) = 1616 / (1616 + 68) = 1616 / 1684 = <strong>95.96%</strong>.<br />
+            <strong>Recall</strong> = TP / (TP + FN) = 1616 / (1616 + 52) = 1616 / 1668 = <strong>96.88%</strong>.
+          </div>
+        </details>
+      </div>
+    </section>
+    </main>
+  </div>
+
+
+  <footer class="site-footer" id="about-archive">
+    <div class="shell footer-inner">
+      <div class="footer-signature"><img src="/assets/brand/archive.svg" width="47" height="34" alt=""><div><strong>A project by root.</strong><br>Independent. Student-built. Not an official university service.</div></div>
+      <nav class="footer-links" aria-label="Footer"><a href="/" data-guide-home>Course directory</a><a href="/?course=0403272" data-guide-course>Course page</a><a href="/?view=about" data-guide-about>About root</a><a href="/policies/privacy-notice.html">Privacy Notice</a><a href="/policies/terms-of-use.html">Terms of Use</a><a href="/policies/content-and-copyright-policy.html">Content and Copyright Policy</a><a href="/policies/takedown-and-dispute-procedure.html">Takedown and Dispute Procedure</a><a href="/policies/contributor-declaration.html">Contributor Declaration</a><a href="/policies/independence-statement.html">Independence and Non-Affiliation Statement</a><a href="mailto:privacy@rootamman.com">Privacy &amp; content requests</a><a href="https://github.com/omatek/root-archive">Source on GitHub</a></nav>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const searchInput = document.getElementById("guideSearch");
+      const clearBtn = document.getElementById("clearSearch");
+      const searchStatus = document.getElementById("searchStatus");
+      const sections = Array.from(document.querySelectorAll(".module-section"));
+      const navLinks = Array.from(document.querySelectorAll(".nav-link"));
+      const toggleBtn = document.getElementById("toggleAllDetails");
+      const tocToggle = document.getElementById("tocToggle");
+      const tocDrawer = document.getElementById("tocDrawer");
+      const exportLinks = Array.from(document.querySelectorAll("a[data-export-pdf]"));
+
+      // 1. Live Keyword Filter
+      function filterGuide() {
+        const query = searchInput.value.trim().toLowerCase();
+        clearBtn.style.display = query.length > 0 ? "block" : "none";
+
+        if (!query) {
+          sections.forEach(sec => sec.classList.remove("hidden-by-search"));
+          searchStatus.textContent = "Showing all 6 modules";
+          return;
+        }
+
+        let visibleCount = 0;
+        sections.forEach(sec => {
+          const textContent = sec.textContent.toLowerCase();
+          if (textContent.includes(query)) {
+            sec.classList.remove("hidden-by-search");
+            visibleCount++;
+          } else {
+            sec.classList.add("hidden-by-search");
+          }
+        });
+
+        searchStatus.textContent = visibleCount === 0
+          ? 'No modules matched "' + query + '"'
+          : "Matched " + visibleCount + " of " + sections.length + " modules";
+      }
+
+      searchInput.addEventListener("input", filterGuide);
+      clearBtn.addEventListener("click", function () {
+        searchInput.value = "";
+        filterGuide();
+        searchInput.focus();
+      });
+
+      // 2. Active Scroll-Spy Highlighting with aria-current
+      const observer = new IntersectionObserver(
+        entries => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) {
+              const id = entry.target.getAttribute("id");
+              navLinks.forEach(link => {
+                const isActive = link.getAttribute("href") === "#" + id;
+                link.classList.toggle("active", isActive);
+                if (isActive) {
+                  link.setAttribute("aria-current", "location");
+                } else {
+                  link.removeAttribute("aria-current");
+                }
+              });
+            }
+          });
+        },
+        { rootMargin: "-8% 0px -75% 0px", threshold: 0.05 }
+      );
+
+      sections.forEach(sec => observer.observe(sec));
+
+      // 3. Mobile Table-of-Contents Drawer
+      function setDrawerOpen(open) {
+        if (!tocDrawer || !tocToggle) return;
+        tocDrawer.classList.toggle("is-open", open);
+        tocToggle.setAttribute("aria-expanded", open ? "true" : "false");
+        tocToggle.textContent = open ? "Close" : "Contents";
+      }
+
+      if (tocToggle && tocDrawer) {
+        tocToggle.addEventListener("click", function () {
+          setDrawerOpen(!tocDrawer.classList.contains("is-open"));
+        });
+        navLinks.forEach(link => {
+          link.addEventListener("click", function () {
+            if (window.matchMedia("(max-width: 900px)").matches) {
+              setDrawerOpen(false);
+            }
+          });
+        });
+        document.addEventListener("keydown", function (event) {
+          if (event.key === "Escape" && tocDrawer.classList.contains("is-open")) {
+            setDrawerOpen(false);
+            tocToggle.focus();
+          }
+        });
+      }
+
+      // 4. Expand / Collapse All Recall Checkpoints
+      let allExpanded = false;
+      toggleBtn.addEventListener("click", function () {
+        allExpanded = !allExpanded;
+        document.querySelectorAll("details.recall-card").forEach(d => {
+          d.open = allExpanded;
+        });
+        toggleBtn.setAttribute("aria-expanded", allExpanded ? "true" : "false");
+        toggleBtn.textContent = allExpanded ? "Collapse all recall answers" : "Expand all recall answers";
+      });
+
+      // 5. Hosted PDF Download vs. Offline Synchronous Print Snapshot
+      let priorOpenStates = [];
+      function openAllRecallForPrint() {
+        const cards = Array.from(document.querySelectorAll("details.recall-card"));
+        priorOpenStates = cards.map(d => d.hasAttribute("open"));
+        cards.forEach(d => {
+          d.setAttribute("open", "");
+          d.open = true;
+        });
+        void document.body.offsetHeight;
+      }
+
+      function restoreRecallAfterPrint() {
+        if (!priorOpenStates.length) return;
+        const cards = Array.from(document.querySelectorAll("details.recall-card"));
+        cards.forEach((d, idx) => {
+          if (!priorOpenStates[idx]) {
+            d.removeAttribute("open");
+            d.open = false;
+          }
+        });
+        priorOpenStates = [];
+      }
+
+      exportLinks.forEach(link => {
+        link.addEventListener("click", function (event) {
+          if (link.getAttribute("data-hosted-pdf") === "1") {
+            return;
+          }
+          event.preventDefault();
+          openAllRecallForPrint();
+          window.print();
+        });
+      });
+
+      window.addEventListener("beforeprint", openAllRecallForPrint);
+      window.addEventListener("afterprint", restoreRecallAfterPrint);
+    })();
+  </script>
+</body>
+</html>

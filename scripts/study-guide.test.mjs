@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp, rm, writeFile} from 'node:fs/promises';
+import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import * as sharedContract from '../shared/study-guide.mjs';
 import * as adminContract from '../admin/js/study-guide-contract.mjs';
@@ -82,6 +83,7 @@ test('inspectGuidePackage validates local HTML+PDF package against site/courses.
       title: 'Data & Security Analytics — Midterm Study Guide', scope: 'Weeks 1–6', version: 'v1',
     });
     assert.equal(pkg.metadata.course_id, '0403272');
+    assert.match(pkg.csp_preview, /style-src 'self' 'unsafe-inline';/);
     assert.match(pkg.csp_preview, /script-src 'sha256-[A-Za-z0-9+/]{43}='/);
     await assert.rejects(inspectGuidePackage({
       htmlPath, pdfPath, course: '9999999', slug: 'data-security-analytics-midterm', title: 'Bad course',
@@ -214,4 +216,95 @@ test('runUploadMode creates new guides with create_only and reuses record_versio
   } finally {
     await rm(dir, {recursive: true, force: true});
   }
+});
+
+test('external-CSS guide template and example validate, match site CSS version tokens, and reject external stylesheets', async () => {
+  const repoRoot = fileURLToPath(new URL('../', import.meta.url));
+  const indexHtml = await readFile(resolve(repoRoot, 'site/index.html'), 'utf8');
+  const siteCssHref = /href="\.\/(styles\.css\?v=[^"]+)"/.exec(indexHtml)?.[1];
+  assert.ok(siteCssHref, 'Expected versioned styles.css link in site/index.html');
+
+  const authoringDoc = await readFile(resolve(repoRoot, 'docs/study-guide-authoring.md'), 'utf8');
+  const guideVersion = /`?\/(guide\.css\?v=guide-\d+)`?/.exec(authoringDoc)?.[1];
+  assert.ok(guideVersion, 'Expected documented ?v=guide-N version in docs/study-guide-authoring.md');
+  assert.ok(authoringDoc.includes(`/${siteCssHref}`), 'docs/study-guide-authoring.md should match site/index.html styles.css version');
+
+  for (const relPath of ['docs/study-guide-template.html', 'docs/study-guide-example.html']) {
+    const html = await readFile(resolve(repoRoot, relPath), 'utf8');
+    const validated = await validateStudyGuideHtml(new TextEncoder().encode(html));
+    assert.ok(validated.scriptSha256, `${relPath} must produce a valid inline script SHA-256`);
+    assert.doesNotMatch(html, /<style\b/i, `${relPath} must not contain inline <style> blocks`);
+    assert.match(html, /<body class="guide-page">/);
+    assert.doesNotMatch(html, /<a\b[^>]*\bdata-hosted-pdf\b/i, `${relPath} should leave hosted PDF rewriting to HTMLRewriter`);
+
+    const stylesIdx = html.indexOf(`<link rel="stylesheet" href="/${siteCssHref}">`);
+    const guideIdx = html.indexOf(`<link rel="stylesheet" href="/${guideVersion}">`);
+    assert.ok(stylesIdx !== -1, `${relPath} must link /${siteCssHref}`);
+    assert.ok(guideIdx !== -1, `${relPath} must link /${guideVersion}`);
+    assert.ok(stylesIdx < guideIdx, `${relPath} must load /styles.css before /guide.css`);
+  }
+
+  for (const badHtml of [
+    '<!doctype html><html><head><link rel="stylesheet" href="https://evil.invalid/guide.css"></head><body></body></html>',
+    '<!doctype html><html><head><link rel="stylesheet" href="//evil.invalid/guide.css"></head><body></body></html>',
+  ]) {
+    await assert.rejects(validateStudyGuideHtml(new TextEncoder().encode(badHtml)));
+  }
+});
+
+test('site/guide.css meets size, scoping, flat geometry, zero-shadow, and print-only !important constraints', async () => {
+  const repoRoot = fileURLToPath(new URL('../', import.meta.url));
+  const rawCss = await readFile(resolve(repoRoot, 'site/guide.css'), 'utf8');
+  assert.ok(Buffer.byteLength(rawCss, 'utf8') < 25 * 1024, 'site/guide.css must stay under 25 KiB');
+  assert.doesNotMatch(rawCss, /box-shadow/i, 'site/guide.css must not declare box-shadow');
+
+  const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const match of css.matchAll(/border-radius\s*:\s*([^;}\n]+)/gi)) {
+    assert.equal(match[1].trim(), '2px', `Unexpected border-radius in guide.css: ${match[0]}`);
+  }
+
+  // Verify every !important is inside @media print and every non-@ selector is scoped to guide-page.
+  let depth = 0;
+  let printDepth = null;
+  let pageDepth = null;
+  let buf = '';
+  for (let i = 0; i < css.length; i++) {
+    const ch = css[i];
+    if (ch === '{') {
+      const header = buf.trim();
+      buf = '';
+      if (header.startsWith('@media')) {
+        if (/^@media\s+print\b/i.test(header) && printDepth === null) {
+          printDepth = depth;
+        }
+      } else if (header.startsWith('@page')) {
+        if (pageDepth === null) pageDepth = depth;
+      } else if (pageDepth === null) {
+        const selectors = header.split(',').map(s => s.trim()).filter(Boolean);
+        for (const sel of selectors) {
+          assert.ok(
+            sel.startsWith('body.guide-page') || sel.startsWith('html:has(body.guide-page)'),
+            `Unscoped selector in site/guide.css: ${sel}`
+          );
+        }
+      }
+      depth++;
+    } else if (ch === '}') {
+      const body = buf;
+      buf = '';
+      if (body.includes('!important')) {
+        assert.notEqual(printDepth, null, `!important found outside @media print: ${body.trim()}`);
+      }
+      depth--;
+      if (pageDepth !== null && depth === pageDepth) {
+        pageDepth = null;
+      }
+      if (printDepth !== null && depth === printDepth) {
+        printDepth = null;
+      }
+    } else {
+      buf += ch;
+    }
+  }
+  assert.equal(depth, 0, 'Unbalanced braces in site/guide.css');
 });

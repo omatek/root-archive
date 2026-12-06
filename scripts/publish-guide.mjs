@@ -44,7 +44,7 @@ async function loadCourseIds() {
 
 function cspPreview(scriptSha256) {
   const scriptSrc = scriptSha256 ? `'sha256-${scriptSha256}'` : "'none'";
-  return `default-src 'none'; style-src 'unsafe-inline'; script-src ${scriptSrc}; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'`;
+  return `default-src 'none'; style-src 'self' 'unsafe-inline'; script-src ${scriptSrc}; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'`;
 }
 
 export async function inspectGuidePackage({
