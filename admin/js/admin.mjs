@@ -1,11 +1,12 @@
 import { decodeRaster, renderRaster, rotatedSize, checkedRectangle, exportPNG } from './image-editor.mjs';
+import { createStudyGuidesController } from './study-guides.mjs';
 
 const $ = id => document.getElementById(id);
 const API = '/admin/api';
 const TERMINAL = new Set(['rejected', 'removed']);
 const statuses = {pending: 'Pending', under_review: 'Under review', published: 'Published', unpublished: 'Private re-review', rejected: 'Rejected', removed: 'Permanently removed'};
 let authorized = false, busy = false, view = 'pending', nextCursor = null, listGeneration = 0;
-let courses = [], detail = null, metadataDirty = false, decision = null, previewURL = null;
+let courses = [], detail = null, metadataDirty = false, pendingDecision = null, previewURL = null;
 let source = null, editorOptions = null, editorDirty = false, pointerStart = null;
 let analytics = null, analyticsSort = 'download_count', analyticsDirection = -1;
 const number = new Intl.NumberFormat();
@@ -39,17 +40,21 @@ async function api(path, options = {}) {
   return payload;
 }
 function jsonPost(path, payload) { return api(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)}); }
+let guides = null;
 function paintEnabled() {
   const writable = authorized && !busy && detail && !TERMINAL.has(detail.submission.status);
-  for (const id of ['save-metadata', 'start-review', 'upload-replacement', 'approve', 'reject', 'unpublish', 'remove', 'save-edited', 'confirm-decision']) $(id).disabled = !writable;
+  for (const id of ['save-metadata', 'start-review', 'upload-replacement', 'approve', 'reject', 'unpublish', 'remove', 'save-edited']) $(id).disabled = !writable;
+  $('confirm-decision').disabled = !(authorized && !busy && (pendingDecision ? pendingDecision.isWritable() : writable));
   $('approve').disabled ||= !$('review-check').checked || !(detail?.revisions || []).some(revision => revision.id === detail.submission.candidate_revision_id && revision.status === 'ready');
   $('save-edited').disabled ||= !$('editor-inspected').checked || !source;
   for (const control of $('metadata-form').elements) control.disabled = !writable;
   $('replacement-file').disabled = !writable;
   $('meta-credit').disabled ||= !!detail?.operator_import;
   for (const id of ['refresh', 'load-more', 'retry-cleanup', 'refresh-analytics']) $(id).disabled = busy || !authorized;
+  document.querySelector('[data-view="guides"]').disabled = busy || !authorized;
   document.querySelector('[data-view="analytics"]').disabled = busy || !authorized;
   $('detail-dialog').setAttribute('aria-busy', String(busy));
+  guides?.paintEnabled({authorized, busy});
 }
 async function run(work, target = 'detail-status') {
   if (busy) return;
@@ -263,6 +268,18 @@ async function mutate(action, fields = {}) {
   paintDetail(); await refreshQueueAfterWrite();
 }
 function requireSavedMetadata() { if (metadataDirty) throw new Error('Save the candidate metadata before preparing a replacement or making a decision.'); }
+function openDecisionDialog({title, explanation, confirmLabel, isWritable, onConfirm}) {
+  if (busy || !authorized) return;
+  pendingDecision = {isWritable, onConfirm};
+  $('decision-title').textContent = title;
+  $('decision-explanation').textContent = explanation;
+  message('', 'decision-status');
+  $('confirm-decision').textContent = confirmLabel;
+  $('decision-reason').value = '';
+  paintEnabled();
+  $('decision-dialog').showModal();
+  $('decision-reason').focus();
+}
 function decisionDialog(action) {
   if (busy || !authorized) return;
   try { requireSavedMetadata(); } catch (error) { message(error.message,'detail-status'); return; }
@@ -271,10 +288,22 @@ function decisionDialog(action) {
     unpublish: ['Unpublish for re-review', 'Public listings and existing download links stop working immediately. Files stay private for editing and later approval. The resource identity is preserved.'],
     remove: ['Permanently remove resource', 'Public access is revoked immediately. All associated original and edited files are queued for deletion, including any approved version. This cannot be undone. Previously downloaded copies cannot be recalled.']
   };
-  decision = action; $('decision-title').textContent = descriptions[action][0]; $('decision-explanation').textContent = descriptions[action][1];
-  message('', 'decision-status');
-  $('confirm-decision').textContent = descriptions[action][0]; $('decision-reason').value = ''; $('decision-dialog').showModal(); $('decision-reason').focus();
+  openDecisionDialog({
+    title: descriptions[action][0],
+    explanation: descriptions[action][1],
+    confirmLabel: descriptions[action][0],
+    isWritable: () => authorized && !busy && Boolean(detail) && !TERMINAL.has(detail.submission.status),
+    onConfirm: async reason => {
+      await mutate(action, {reason});
+      message(action === 'unpublish' ? 'Public access revoked. The file is retained privately for re-review.' : 'Public access revoked. File cleanup is queued and will retry after failures.', 'detail-status');
+    },
+  });
 }
+
+guides = createStudyGuidesController({
+  $, element, message, date, bytes, api, jsonPost, run, saveBlob,
+  expired, courseLabel, openDecisionDialog, getSessionState: () => ({authorized, busy}),
+});
 
 $('metadata-form').addEventListener('input', () => { metadataDirty = true; $('review-check').checked = false; paintEnabled(); });
 $('metadata-form').addEventListener('submit', event => { event.preventDefault(); run(async () => {
@@ -288,10 +317,13 @@ $('approve').addEventListener('click', () => run(async () => {
 }));
 for (const action of ['reject','unpublish','remove']) $(action).addEventListener('click', () => decisionDialog(action));
 $('decision-form').addEventListener('submit', event => { event.preventDefault(); run(async () => {
-  await mutate(decision,{reason:$('decision-reason').value}); $('decision-dialog').close();
-  message(decision === 'unpublish' ? 'Public access revoked. The file is retained privately for re-review.' : 'Public access revoked. File cleanup is queued and will retry after failures.', 'detail-status');
+  if (!pendingDecision) return;
+  await pendingDecision.onConfirm($('decision-reason').value);
+  pendingDecision = null;
+  $('decision-dialog').close();
 }, 'decision-status'); });
-$('cancel-decision').addEventListener('click', () => $('decision-dialog').close());
+$('cancel-decision').addEventListener('click', () => { pendingDecision = null; $('decision-dialog').close(); });
+$('decision-dialog').addEventListener('cancel', () => { pendingDecision = null; });
 $('review-check').addEventListener('change', paintEnabled);
 $('replacement-form').addEventListener('submit', event => { event.preventDefault(); run(async () => {
   requireSavedMetadata(); const file = $('replacement-file').files[0];
@@ -319,11 +351,18 @@ $('check-public').addEventListener('click', () => run(async () => {
 for (const tab of document.querySelectorAll('[data-view]')) tab.addEventListener('click', () => run(async () => {
   view = tab.dataset.view; for (const other of document.querySelectorAll('[data-view]')) other.setAttribute('aria-pressed',String(other===tab));
   const showingAnalytics = view === 'analytics';
-  $('queue-view').hidden = showingAnalytics;
+  const showingGuides = view === 'guides';
+  $('queue-view').hidden = showingAnalytics || showingGuides;
+  $('guides-view').hidden = !showingGuides;
   $('analytics-view').hidden = !showingAnalytics;
-  $('view-heading').textContent = showingAnalytics ? 'Download analytics' : 'Moderation queue';
-  $('view-description').textContent = showingAnalytics ? 'Track downloads and study guide views by resource and course.' : 'Review and prepare materials before publication.';
+  $('view-heading').textContent = showingAnalytics ? 'Download analytics' : showingGuides ? 'Study guides' : 'Moderation queue';
+  $('view-description').textContent = showingAnalytics
+    ? 'Track downloads and study guide views by resource and course.'
+    : showingGuides
+      ? 'Create, edit, and publish curated HTML5 + PDF study guides.'
+      : 'Review and prepare materials before publication.';
   if (showingAnalytics) return loadAnalytics();
+  if (showingGuides) return guides.loadGuides();
   $('view-help').textContent = view === 'pending' ? 'Unpublished records remain private until approved again.' : view === 'published' ? 'Saved edits are private candidates until approved. Unpublish to fix a resource without keeping it publicly available.' : 'Minimal private decision records. Removed and rejected content cannot be restored.';
   await loadRecords();
 },'status'));
@@ -353,6 +392,7 @@ async function initializeSession() {
         const option = element('option',`${course.id} · ${course.name}`); option.value = course.id; return option;
       });
       $('meta-course').replaceChildren(...options); courses = loaded;
+      guides.setCourses(loaded);
     }
   } catch (error) { expired(); throw error; }
 }
@@ -361,7 +401,7 @@ for (const retry of document.querySelectorAll('.retry-session')) retry.addEventL
   run(async () => {
     await initializeSession();
     message('Session verified. Your draft is ready.', target);
-    if (!detail) await (view === 'analytics' ? loadAnalytics() : loadRecords());
+    if (!detail && !guides.hasOpenDialog()) await (view === 'analytics' ? loadAnalytics() : view === 'guides' ? guides.loadGuides() : loadRecords());
   }, target);
 });
 
@@ -416,7 +456,7 @@ $('save-edited').addEventListener('click',() => run(async()=>{
 function closeEditor() { if(busy&&editorDirty)return; if(editorDirty&&!confirm('Discard unsaved image edits?'))return; $('editor-dialog').close();source?.close();source=null;editorDirty=false;pointerStart=null; }
 $('close-editor').addEventListener('click',closeEditor);
 $('editor-dialog').addEventListener('cancel',event=>{event.preventDefault();closeEditor();});
-window.addEventListener('beforeunload',event=>{if(metadataDirty||editorDirty||busy){event.preventDefault();event.returnValue='';}});
+window.addEventListener('beforeunload',event=>{if(metadataDirty||editorDirty||busy||guides.isDirty()){event.preventDefault();event.returnValue='';}});
 
 await run(async()=>{
   await initializeSession();

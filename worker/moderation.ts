@@ -9,7 +9,13 @@ import {
 } from './worker';
 import {authorizeAdmin, exactOrigin} from './moderation-auth';
 import {IMPORT_ATTESTATION, MAX_IMPORT_FILE, SHA256, normalizeTerm, importRequestMaterial} from '../shared/operator-import.mjs';
-import {SHA256_BASE64, validateSlug, validateStudyGuideHtml, validateStudyGuidePdf, validateVersion} from '../shared/study-guide.mjs';
+import {validateSlug} from '../shared/study-guide.mjs';
+import {
+  type StudyGuide, type StudyGuideRevision,
+  adminStudyGuideFile, guideDetail, listStudyGuides, recordGuideDownload,
+  serveStudyGuide, studyGuideAction, studyGuideNotFound,
+  updateStudyGuideMetadata, uploadStudyGuide, uploadStudyGuideRevision,
+} from './study-guides';
 
 type RuntimeBindings = {[K in keyof ModerationBindings]: ModerationBindings[K] extends string ? string : ModerationBindings[K]};
 export interface ModerationEnv extends Omit<RuntimeBindings, 'SITE_ORIGIN'> {
@@ -59,26 +65,10 @@ interface PublicCatalogRow {
   id: string; course_id: string; type: string; title: string; semester: string; contributor: string | null;
   slug: string | null; scope: string | null; version: string | null; published_at: string;
 }
-interface StudyGuide {
-  id: string; slug: string; course_id: string; title: string; scope: string; semester: string; version: string;
-  status: 'draft' | 'published' | 'unpublished' | 'removed'; record_version: number;
-  current_revision_id: string | null; published_revision_id: string | null;
-  view_count: number; download_count: number; created_at: string; published_at: string | null;
-  updated_at: string; published_by: string; reason: string | null; last_operation: string;
-}
-interface StudyGuideRevision {
-  id: string; guide_id: string; version_label: string; html_object_key: string; html_size: number;
-  html_etag: string | null; html_sha256: string; script_sha256: string | null;
-  pdf_object_key: string; pdf_size: number; pdf_etag: string | null; pdf_sha256: string;
-  status: 'uploading' | 'ready' | 'delete_pending' | 'deleted';
-  created_at: string; created_by: string; upload_deadline: string; delete_after: string | null;
-  delete_attempts: number; last_delete_error: string | null; deleted_at: string | null;
-}
 interface Metadata {course_id: string; type: string; title: string; semester: string; contributor: string | null}
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const BAD_TEXT = /[\x00-\x1f\x7f-\x9f<>\u202a-\u202e\u2066-\u2069]/u;
 const MAX_BODY = 25 * 1024 * 1024;
-const MAX_GUIDE_BODY = 27 * 1024 * 1024;
 const HOUR = 3600000;
 const PRIVATE_HEADERS: Record<string, string> = {
   'Cache-Control': 'private, no-store, max-age=0', 'CDN-Cache-Control': 'no-store',
@@ -88,8 +78,13 @@ const PRIVATE_HEADERS: Record<string, string> = {
 const FILE_CSP = "default-src 'none'; sandbox; frame-ancestors 'none'; base-uri 'none'";
 const COURSE_IDS = new Set(courses.map(c => c.id));
 const EDITABLE = "('pending','under_review','published','unpublished')";
-const statement = (env: ModerationEnv, sql: string, ...values: (string | number | null)[]) => env.DB.prepare(sql).bind(...values);
-const iso = () => new Date().toISOString();
+export function isUuid(value: string) { return UUID.test(value); }
+export function isKnownCourse(courseId: string) { return COURSE_IDS.has(courseId); }
+export function privateHeaders(extra: Record<string, string> = {}): Record<string, string> { return {...PRIVATE_HEADERS, ...extra}; }
+export function fileCsp() { return FILE_CSP; }
+export function uploadDeadlineIso(now = Date.now()) { return new Date(now + HOUR).toISOString(); }
+export function statement(env: ModerationEnv, sql: string, ...values: (string | number | null)[]) { return env.DB.prepare(sql).bind(...values); }
+export function iso() { return new Date().toISOString(); }
 
 export function stagingSubmissionWindowOpen(env: Pick<ModerationEnv,
   'SUBMISSIONS_ENABLED' | 'STAGING_SUBMISSIONS_OPENS_AT' | 'STAGING_SUBMISSIONS_CLOSES_AT'>, now = Date.now()) {
@@ -107,7 +102,7 @@ function requireSubmissionWindow(env: ModerationEnv) {
   if (!open) throw new WorkerHttpError(503, 'Contributions are temporarily unavailable. Please try again later.');
 }
 
-function json(value: unknown, status = 200, headers: Record<string, string> = {}) {
+export function json(value: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(value), {status, headers: {...PRIVATE_HEADERS, 'Content-Type': 'application/json; charset=utf-8', ...headers}});
 }
 function adminSessionRecovery(adminOrigin: string) {
@@ -128,13 +123,13 @@ function adminSessionRecovery(adminOrigin: string) {
     'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   }});
 }
-function assertId(id: string) {if (!UUID.test(id)) throw new WorkerHttpError(404, 'Record not found.');}
-function requireVersion(value: unknown): number {
+export function assertId(id: string) {if (!UUID.test(id)) throw new WorkerHttpError(404, 'Record not found.');}
+export function requireVersion(value: unknown): number {
   const n = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
   if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 1) throw new WorkerHttpError(400, 'A current record version is required.');
   return n;
 }
-function text(value: unknown, label: string, min: number, max: number) {
+export function text(value: unknown, label: string, min: number, max: number) {
   if (typeof value !== 'string' || BAD_TEXT.test(value)) throw new WorkerHttpError(400, `Invalid ${label}.`);
   const cleaned = value.trim().replace(/[ \t]+/g, ' ');
   if (cleaned.length < min || cleaned.length > max) throw new WorkerHttpError(400, `Invalid ${label}.`);
@@ -150,8 +145,15 @@ function metadata(value: Record<string, unknown>): Metadata {
   return {course_id, type, title: text(value.title, 'title', 3, 120), semester,
     contributor: value.contributor == null || value.contributor === '' ? null : text(value.contributor, 'public credit', 1, 40)};
 }
-async function readJSON(request: Request): Promise<Record<string, unknown>> {
-  if (request.headers.get('Content-Type')?.split(';')[0].trim() !== 'application/json') throw new WorkerHttpError(415, 'JSON is required.');
+export async function readJSON(request: Request): Promise<Record<string, unknown>> {
+  if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new WorkerHttpError(415, 'JSON is required.');
+  const contentLengthHeader = request.headers.get('Content-Length');
+  if (contentLengthHeader !== null && contentLengthHeader.trim() !== '') {
+    if (!/^\d+$/.test(contentLengthHeader.trim())) throw new WorkerHttpError(400, 'Invalid Content-Length header.');
+    const declaredLength = Number(contentLengthHeader.trim());
+    if (!Number.isSafeInteger(declaredLength) || declaredLength < 0) throw new WorkerHttpError(400, 'Invalid Content-Length header.');
+    if (declaredLength > 8192) throw new WorkerHttpError(413, 'Request body is too large.');
+  }
   const reader = request.body?.getReader();
   if (!reader) throw new WorkerHttpError(400, 'Request body is required.');
   const chunks: Uint8Array[] = [];
@@ -160,7 +162,7 @@ async function readJSON(request: Request): Promise<Record<string, unknown>> {
     const next = await reader.read();
     if (next.done) break;
     length += next.value.byteLength;
-    if (length > 8192) {await reader.cancel(); throw new WorkerHttpError(413, 'Request body is too large.');}
+    if (length > 8192) {await reader.cancel().catch(() => undefined); throw new WorkerHttpError(413, 'Request body is too large.');}
     chunks.push(next.value);
   }
   const all = new Uint8Array(length);
@@ -177,7 +179,7 @@ function page(url: URL) {
   if (!/^\d{1,6}$/.test(raw)) throw new WorkerHttpError(400, 'Invalid page cursor.');
   return Number(raw);
 }
-function resolveSiteOrigin(env: ModerationEnv) {
+export function resolveSiteOrigin(env: ModerationEnv) {
   if (env.SITE_ORIGIN?.trim()) return exactOrigin(env.SITE_ORIGIN);
   const firstAllowed = env.ALLOWED_ORIGIN?.split(',').map(x => x.trim()).find(Boolean);
   return firstAllowed ? exactOrigin(firstAllowed) : null;
@@ -218,14 +220,6 @@ async function mutation(env: ModerationEnv, statements: D1PreparedStatement[]) {
   const results = await env.DB.batch(statements);
   if (results[0].meta.changes !== 1) throw new WorkerHttpError(409, 'This record changed. Reload it before deciding.');
 }
-async function guideMutation(env: ModerationEnv, statements: D1PreparedStatement[]) {
-  // Primary-key updates on study_guides also fire catalog_study_guide_update,
-  // which updates catalog_state and can report meta.changes > 1 in D1/Miniflare.
-  const results = await env.DB.batch(statements);
-  if (!results[0].meta.changes || results[0].meta.changes < 1) {
-    throw new WorkerHttpError(409, 'This record changed. Reload it before deciding.');
-  }
-}
 
 async function listPublic(url: URL, env: ModerationEnv, siteOrigin = resolveSiteOrigin(env)) {
   const course = url.searchParams.get('course_id');
@@ -263,7 +257,7 @@ async function listPublic(url: URL, env: ModerationEnv, siteOrigin = resolveSite
     .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'') : null;
   return json({resources:resources.slice(0,200).map(r => publicRecord(r,env,siteOrigin)),next_cursor:next},200,{'Access-Control-Allow-Origin':'*'});
 }
-function isPrefetchRequest(request: Request) {
+export function isPrefetchRequest(request: Request) {
   for (const header of ['Sec-Purpose', 'Purpose', 'X-Moz']) {
     const value = request.headers.get(header);
     if (value && /\b(?:prefetch|prerender)\b/i.test(value)) return true;
@@ -276,103 +270,6 @@ async function recordDownload(env: ModerationEnv, id: string) {
   } catch {
     console.error(JSON.stringify({event:'resource_download_count_failed'}));
   }
-}
-async function recordGuideDownload(env: ModerationEnv, id: string) {
-  try {
-    await statement(env,"UPDATE study_guides SET download_count=download_count+1 WHERE id=? AND status='published'",id).run();
-  } catch {
-    console.error(JSON.stringify({event:'study_guide_download_count_failed'}));
-  }
-}
-async function recordGuideView(env: ModerationEnv, id: string) {
-  try {
-    await statement(env,"UPDATE study_guides SET view_count=view_count+1 WHERE id=? AND status='published'",id).run();
-  } catch {
-    console.error(JSON.stringify({event:'study_guide_view_count_failed'}));
-  }
-}
-function studyGuideNotFound() {
-  return new Response(`<!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Study guide not found — root/archive</title>
-<style>body{margin:0;background:#F7F8F2;color:#262229;font:17px/1.6 'Segoe UI',Arial,sans-serif;padding:48px 24px}main{max-width:560px;margin:0 auto;background:#FFFDF9;border:1px solid #E6E1DA;border-top:4px solid #982F22;padding:28px}h1{margin:0 0 12px;font-size:28px;line-height:1.15}p{margin:0 0 18px;color:#514B50}a{color:#982F22;font-weight:600}</style>
-<main>
-  <h1>Study guide unavailable.</h1>
-  <p>This interactive study guide is not currently published on root/archive.</p>
-  <p><a href="/">Return to the course directory</a></p>
-</main>
-</html>`, {status: 404, headers: {
-    ...PRIVATE_HEADERS, 'Content-Type': 'text/html; charset=utf-8',
-    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-    'Cross-Origin-Opener-Policy': 'same-origin',
-  }});
-}
-function rewriteAnchorTag(tag: string, attrs: Record<string, string>) {
-  let result = tag;
-  for (const [key, value] of Object.entries(attrs)) {
-    const esc = value.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
-    const re = new RegExp(`\\s${key}=(?:"[^"]*"|'[^']*'|[^\\s>]+)`, 'i');
-    result = re.test(result) ? result.replace(re, ` ${key}="${esc}"`) : result.replace(/\/?>$/, ` ${key}="${esc}"$&`);
-  }
-  return result;
-}
-async function rewriteGuideResponse(rawResponse: Response, publicOrigin: string, guideId: string, courseId: string) {
-  if (typeof HTMLRewriter !== 'undefined') {
-    return new HTMLRewriter()
-      .on('a[data-export-pdf]', {
-        element(el) {
-          el.setAttribute('href', `${publicOrigin}/download/${guideId}`);
-          el.setAttribute('data-hosted-pdf', '1');
-          el.setAttribute('target', '_blank');
-          el.setAttribute('rel', 'noopener noreferrer');
-        },
-      })
-      .on('a[data-guide-home]', {element(el) { el.setAttribute('href', '/'); }})
-      .on('a[data-guide-course]', {element(el) { el.setAttribute('href', `/?course=${courseId}`); }})
-      .on('a[data-guide-about]', {element(el) { el.setAttribute('href', '/?view=about'); }})
-      .transform(rawResponse);
-  }
-  const html = await rawResponse.text();
-  const rewritten = html.replace(/<a\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi, tag => {
-    if (/\bdata-export-pdf\b/i.test(tag)) {
-      return rewriteAnchorTag(tag, {href: `${publicOrigin}/download/${guideId}`, 'data-hosted-pdf': '1', target: '_blank', rel: 'noopener noreferrer'});
-    }
-    if (/\bdata-guide-home\b/i.test(tag)) return rewriteAnchorTag(tag, {href: '/'});
-    if (/\bdata-guide-course\b/i.test(tag)) return rewriteAnchorTag(tag, {href: `/?course=${courseId}`});
-    if (/\bdata-guide-about\b/i.test(tag)) return rewriteAnchorTag(tag, {href: '/?view=about'});
-    return tag;
-  });
-  return new Response(rewritten, {status: rawResponse.status, headers: rawResponse.headers});
-}
-async function serveStudyGuide(request: Request, env: ModerationEnv, slug: string, ctx: ExecutionContext, siteOrigin: string, publicOrigin: string) {
-  const validSlug = validateSlug(slug);
-  if (!validSlug) return studyGuideNotFound();
-  const live = await statement(env, `SELECT g.id,g.slug,g.course_id,g.published_revision_id,
-      r.html_object_key,r.html_size,r.html_etag,r.script_sha256
-    FROM study_guides g JOIN study_guide_revisions r ON r.id=g.published_revision_id
-    WHERE g.slug=? AND g.status='published' AND r.status='ready'`, validSlug)
-    .first<Pick<StudyGuide, 'id' | 'slug' | 'course_id' | 'published_revision_id'> &
-      Pick<StudyGuideRevision, 'html_object_key' | 'html_size' | 'html_etag' | 'script_sha256'>>();
-  if (!live || (live.script_sha256 && !SHA256_BASE64.test(live.script_sha256))) return studyGuideNotFound();
-  const object = request.method === 'HEAD' ? await env.PRIVATE_FILES.head(live.html_object_key) : await env.PRIVATE_FILES.get(live.html_object_key);
-  if (!object || object.size !== live.html_size || object.etag !== live.html_etag) return studyGuideNotFound();
-  const stillLive = await statement(env, "SELECT id FROM study_guides WHERE id=? AND status='published' AND published_revision_id=?", live.id, live.published_revision_id).first();
-  if (!stillLive) return studyGuideNotFound();
-  const scriptSrc = live.script_sha256 ? `'sha256-${live.script_sha256}'` : "'none'";
-  const csp = `default-src 'none'; style-src 'unsafe-inline'; script-src ${scriptSrc}; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'`;
-  const headers = {
-    ...PRIVATE_HEADERS,
-    'Content-Type': 'text/html; charset=utf-8',
-    'Content-Security-Policy': csp,
-    'Cross-Origin-Opener-Policy': 'same-origin',
-  };
-  if (request.method === 'HEAD') return new Response(null, {status: 200, headers});
-  const rawResponse = new Response((object as R2ObjectBody).body, {status: 200, headers});
-  const response = await rewriteGuideResponse(rawResponse, publicOrigin, live.id, live.course_id);
-  if (!isPrefetchRequest(request) && siteOrigin) ctx.waitUntil(recordGuideView(env, live.id));
-  return response;
 }
 async function download(request: Request, env: ModerationEnv, id: string, ctx: ExecutionContext) {
   assertId(id);
@@ -782,218 +679,6 @@ async function adminAction(request: Request, env: ModerationEnv, actor: string, 
   return json(await detail(env,id));
 }
 
-function guidePublicUrls(guide: StudyGuide, env: ModerationEnv) {
-  const siteOrigin = resolveSiteOrigin(env);
-  return {
-    public_guide_url: guide.status === 'published' && siteOrigin ? `${siteOrigin}/guides/${guide.slug}` : null,
-    public_pdf_url: guide.status === 'published' ? `${exactOrigin(env.PUBLIC_API_ORIGIN)}/download/${guide.id}` : null,
-  };
-}
-async function getStudyGuide(env: ModerationEnv, id: string) {
-  assertId(id);
-  const guide = await statement(env, 'SELECT * FROM study_guides WHERE id=?', id).first<StudyGuide>();
-  if (!guide) throw new WorkerHttpError(404, 'Study guide not found.');
-  return guide;
-}
-async function guideDetail(env: ModerationEnv, id: string) {
-  const guide = await getStudyGuide(env, id);
-  const revisions = await statement(env, 'SELECT * FROM study_guide_revisions WHERE guide_id=? ORDER BY created_at,id', id).all<StudyGuideRevision>();
-  const audit = await statement(env, 'SELECT action,actor,created_at,reason FROM study_guide_audit WHERE guide_id=? ORDER BY id DESC LIMIT 100', id).all();
-  const {last_operation: _operation, ...guideRecord} = guide;
-  return {
-    guide: guideRecord,
-    ...guidePublicUrls(guide, env),
-    revisions: revisions.results.map(r => ({
-      id: r.id, version_label: r.version_label, html_size: r.html_size, html_sha256: r.html_sha256, script_sha256: r.script_sha256,
-      pdf_size: r.pdf_size, pdf_sha256: r.pdf_sha256, status: r.status, created_at: r.created_at, created_by: r.created_by,
-      delete_attempts: r.delete_attempts, last_delete_error: r.last_delete_error,
-    })),
-    audit: audit.results,
-  };
-}
-function guideAuditStatement(env: ModerationEnv, id: string, operation: string, action: string, actor: string, now: string, reason: string | null = null) {
-  return statement(env, `INSERT INTO study_guide_audit(guide_id,action,actor,created_at,reason,operation_id)
-    SELECT id,?,?,?,?,? FROM study_guides WHERE id=? AND last_operation=?`, action, actor, now, reason, operation, id, operation);
-}
-async function listStudyGuides(url: URL, env: ModerationEnv) {
-  const status = url.searchParams.get('status') ?? '';
-  if (status && !['draft', 'published', 'unpublished', 'removed'].includes(status)) throw new WorkerHttpError(400, 'Unknown study guide status.');
-  const rows = await statement(env, `SELECT id,slug,course_id,title,scope,semester,version,status,record_version,
-      current_revision_id,published_revision_id,view_count,download_count,created_at,published_at,updated_at,published_by,reason
-    FROM study_guides ${status ? 'WHERE status=?' : ''} ORDER BY updated_at DESC, id`, ...(status ? [status] : [])).all<StudyGuide>();
-  return json({
-    study_guides: rows.results.map(g => ({...g, ...guidePublicUrls(g, env)})),
-  });
-}
-async function adminStudyGuideFile(request: Request, env: ModerationEnv, id: string, revisionId: string, artifact: string | null) {
-  assertId(revisionId);
-  if (artifact !== 'html' && artifact !== 'pdf') throw new WorkerHttpError(400, 'Specify artifact=html or artifact=pdf.');
-  const guide = await getStudyGuide(env, id);
-  if (guide.status === 'removed') throw new WorkerHttpError(404, 'File is unavailable.');
-  const rev = await statement(env, "SELECT * FROM study_guide_revisions WHERE id=? AND guide_id=? AND status='ready'", revisionId, id).first<StudyGuideRevision>();
-  if (!rev) throw new WorkerHttpError(404, 'File is unavailable.');
-  const key = artifact === 'html' ? rev.html_object_key : rev.pdf_object_key;
-  const expectedSize = artifact === 'html' ? rev.html_size : rev.pdf_size;
-  const expectedEtag = artifact === 'html' ? rev.html_etag : rev.pdf_etag;
-  const object = request.method === 'HEAD' ? await env.PRIVATE_FILES.head(key) : await env.PRIVATE_FILES.get(key);
-  if (!object || object.size !== expectedSize || object.etag !== expectedEtag) throw new WorkerHttpError(404, 'File is unavailable.');
-  return new Response(request.method === 'HEAD' ? null : (object as R2ObjectBody).body, {headers: {
-    ...PRIVATE_HEADERS,
-    'Content-Type': artifact === 'html' ? 'text/html; charset=utf-8' : 'application/pdf',
-    'Content-Length': String(expectedSize),
-    'Content-Disposition': `attachment; filename="guide-${guide.slug}-${rev.version_label}.${artifact}"`,
-    'Content-Security-Policy': FILE_CSP,
-    'Cross-Origin-Resource-Policy': 'same-origin',
-  }});
-}
-async function uploadStudyGuide(request: Request, env: ModerationEnv, actor: string) {
-  const form = await parseMultipartWithByteLimit(request, MAX_GUIDE_BODY);
-  const allowedFields = new Set(['course_id', 'slug', 'title', 'scope', 'semester', 'version', 'html', 'pdf']);
-  for (const [key] of form) {
-    if (!allowedFields.has(key) || form.getAll(key).length !== 1) throw new WorkerHttpError(400, 'Unexpected or repeated study guide field.');
-  }
-  for (const reqField of ['course_id', 'slug', 'title', 'version', 'html', 'pdf']) {
-    if (!form.has(reqField)) throw new WorkerHttpError(400, `Missing ${reqField}.`);
-  }
-  const course_id = text(form.get('course_id'), 'course', 6, 7);
-  if (!COURSE_IDS.has(course_id)) throw new WorkerHttpError(400, 'Unknown course.');
-  const slug = validateSlug(form.get('slug'));
-  if (!slug) throw new WorkerHttpError(400, 'Invalid slug. Use 3–80 lowercase letters, numbers, or hyphens.');
-  const title = text(form.get('title'), 'title', 3, 120);
-  const scope = text(form.get('scope') ?? '', 'scope', 0, 60);
-  const semester = text(form.get('semester') ?? '', 'semester', 0, 20);
-  if (semester && semester.length < 4) throw new WorkerHttpError(400, 'Semester must have 4–20 characters or be empty.');
-  const version = validateVersion(form.get('version'));
-  if (!version) throw new WorkerHttpError(400, 'Invalid version. Use e.g. v1 or v1.2.');
-  const htmlFile = form.get('html'), pdfFile = form.get('pdf');
-  if (!(htmlFile instanceof File) || !(pdfFile instanceof File)) throw new WorkerHttpError(400, 'Both HTML and PDF files are required.');
-  const [htmlBytes, pdfBytes] = [new Uint8Array(await htmlFile.arrayBuffer()), new Uint8Array(await pdfFile.arrayBuffer())];
-  let htmlInfo: Awaited<ReturnType<typeof validateStudyGuideHtml>>, pdfInfo: Awaited<ReturnType<typeof validateStudyGuidePdf>>;
-  try {
-    htmlInfo = await validateStudyGuideHtml(htmlBytes);
-    pdfInfo = await validateStudyGuidePdf(pdfBytes);
-  } catch (err) {
-    throw new WorkerHttpError(400, err instanceof Error ? err.message : 'Invalid study guide artifact.');
-  }
-
-  const existing = await statement(env, 'SELECT * FROM study_guides WHERE slug=?', slug).first<StudyGuide>();
-  if (existing?.status === 'removed') throw new WorkerHttpError(409, 'This study guide slug has been permanently removed.');
-
-  const guideId = existing ? existing.id : crypto.randomUUID();
-  const revisionId = crypto.randomUUID(), intent = crypto.randomUUID(), operation = crypto.randomUUID(), now = iso();
-  const deadline = new Date(Date.now() + HOUR).toISOString();
-  const htmlKey = `private/v1/guides/${guideId}/${revisionId}/guide.html`;
-  const pdfKey = `private/v1/guides/${guideId}/${revisionId}/guide.pdf`;
-
-  const revisionInsert = statement(env, `INSERT INTO study_guide_revisions(id,guide_id,version_label,html_object_key,html_size,html_sha256,
-      script_sha256,pdf_object_key,pdf_size,pdf_sha256,status,created_at,created_by,upload_deadline)
-    SELECT ?,?, ?, ?,?,?,?,?,?,?,?,?,?,? FROM study_guides WHERE id=? AND last_operation=?`,
-    revisionId, guideId, version, htmlKey, htmlInfo.byteLength, htmlInfo.htmlSha256, htmlInfo.scriptSha256,
-    pdfKey, pdfInfo.byteLength, pdfInfo.pdfSha256, 'uploading', now, actor, deadline, guideId, intent);
-
-  if (existing) {
-    await guideMutation(env, [
-      statement(env, `UPDATE study_guides SET updated_at=?,last_operation=? WHERE id=? AND record_version=? AND status IN ('draft','published','unpublished')`,
-        now, intent, guideId, existing.record_version),
-      revisionInsert,
-    ]);
-  } else {
-    await env.DB.batch([
-      statement(env, `INSERT INTO study_guides(id,slug,course_id,title,scope,semester,version,status,created_at,updated_at,published_by,last_operation)
-        VALUES(?,?,?,?,?,?,?,'draft',?,?,?,?)`, guideId, slug, course_id, title, scope, semester, version, now, now, actor, intent),
-      revisionInsert,
-    ]);
-  }
-
-  try {
-    const [htmlObj, pdfObj] = await Promise.all([
-      env.PRIVATE_FILES.put(htmlKey, htmlBytes, {onlyIf: {etagDoesNotMatch: '*'}, httpMetadata: {contentType: 'text/html; charset=utf-8'}}),
-      env.PRIVATE_FILES.put(pdfKey, pdfBytes, {onlyIf: {etagDoesNotMatch: '*'}, httpMetadata: {contentType: 'application/pdf'}}),
-    ]);
-    if (!htmlObj || htmlObj.size !== htmlInfo.byteLength || !pdfObj || pdfObj.size !== pdfInfo.byteLength) {
-      throw new Error('incomplete_guide_upload');
-    }
-    await mutation(env, [
-      statement(env, `UPDATE study_guide_revisions SET status='ready',html_etag=?,pdf_etag=? WHERE id=? AND status='uploading'
-        AND EXISTS(SELECT 1 FROM study_guides WHERE id=? AND last_operation=?)`,
-        htmlObj.etag, pdfObj.etag, revisionId, guideId, intent),
-      statement(env, `UPDATE study_guides SET course_id=?,title=?,scope=?,semester=?,
-          version=CASE WHEN status='draft' THEN ? ELSE version END,current_revision_id=?,
-          record_version=record_version+1,updated_at=?,last_operation=?
-        WHERE id=? AND last_operation=?`,
-        course_id, title, scope, semester, version, revisionId, now, operation, guideId, intent),
-      guideAuditStatement(env, guideId, operation, 'guide_uploaded', actor, now),
-    ]);
-  } catch {
-    const abandonOp = crypto.randomUUID(), abandonNow = iso();
-    await env.DB.batch([
-      statement(env, `UPDATE study_guide_revisions SET status='delete_pending',delete_after=? WHERE id=? AND status IN ('uploading','delete_pending')`,
-        abandonNow, revisionId),
-      statement(env, `UPDATE study_guides SET updated_at=?,last_operation=? WHERE id=? AND last_operation=?`,
-        abandonNow, abandonOp, guideId, intent),
-      guideAuditStatement(env, guideId, abandonOp, 'guide_upload_abandoned', actor, abandonNow, 'Upload not completed'),
-    ]).catch(() => console.error(JSON.stringify({event: 'guide_upload_recovery_needed', guide_id: guideId})));
-    await runPrivateCleanup(env, 2).catch(() => console.error(JSON.stringify({event: 'private_cleanup_deferred'})));
-    throw new WorkerHttpError(502, 'The study guide upload could not be confirmed.');
-  }
-  return json(await guideDetail(env, guideId), 201);
-}
-async function studyGuideAction(request: Request, env: ModerationEnv, actor: string, id: string, action: string) {
-  const body = await readJSON(request), recordVersion = requireVersion(body.record_version), current = await getStudyGuide(env, id);
-  if (recordVersion !== current.record_version) throw new WorkerHttpError(409, 'This study guide changed. Reload before deciding.');
-  if (current.status === 'removed') throw new WorkerHttpError(409, 'This study guide has been permanently removed.');
-  const operation = crypto.randomUUID(), now = iso();
-
-  if (action === 'publish') {
-    const revisionId = typeof body.revision_id === 'string' && UUID.test(body.revision_id) ? body.revision_id : current.current_revision_id;
-    if (!revisionId || revisionId !== current.current_revision_id) {
-      throw new WorkerHttpError(400, 'Select the current candidate revision before publishing.');
-    }
-    const rev = await statement(env, "SELECT * FROM study_guide_revisions WHERE id=? AND guide_id=? AND status='ready'", revisionId, id).first<StudyGuideRevision>();
-    if (!rev) throw new WorkerHttpError(409, 'The candidate study guide revision is not ready.');
-    const [htmlObj, pdfObj] = await Promise.all([env.PRIVATE_FILES.head(rev.html_object_key), env.PRIVATE_FILES.head(rev.pdf_object_key)]);
-    if (!htmlObj || htmlObj.size !== rev.html_size || htmlObj.etag !== rev.html_etag ||
-        !pdfObj || pdfObj.size !== rev.pdf_size || pdfObj.etag !== rev.pdf_etag) {
-      throw new WorkerHttpError(409, 'The candidate study guide files are missing or incomplete.');
-    }
-    const isUpdate = current.status === 'published' || current.published_revision_id !== null;
-    await guideMutation(env, [
-      statement(env, `UPDATE study_guides SET status='published',version=?,published_revision_id=?,record_version=record_version+1,
-          published_at=COALESCE(published_at,?),updated_at=?,published_by=?,reason=NULL,last_operation=?
-        WHERE id=? AND record_version=? AND current_revision_id=? AND status IN ('draft','published','unpublished')
-        AND EXISTS(SELECT 1 FROM study_guide_revisions WHERE id=? AND status='ready')`,
-        rev.version_label, revisionId, now, now, actor, operation, id, recordVersion, revisionId, revisionId),
-      statement(env, `UPDATE study_guide_revisions SET status='delete_pending',delete_after=CASE WHEN status='uploading' THEN upload_deadline ELSE ? END
-        WHERE guide_id=? AND id<>? AND status IN ('ready','uploading') AND EXISTS(SELECT 1 FROM study_guides WHERE id=? AND last_operation=?)`,
-        now, id, revisionId, id, operation),
-      guideAuditStatement(env, id, operation, isUpdate ? 'guide_updated' : 'guide_published', actor, now),
-    ]);
-  } else if (action === 'unpublish') {
-    if (current.status !== 'published') throw new WorkerHttpError(409, 'Only published study guides can be unpublished.');
-    const reason = text(body.reason, 'reason', 3, 300);
-    await guideMutation(env, [
-      statement(env, `UPDATE study_guides SET status='unpublished',record_version=record_version+1,updated_at=?,reason=?,last_operation=?
-        WHERE id=? AND record_version=? AND status='published'`, now, reason, operation, id, recordVersion),
-      guideAuditStatement(env, id, operation, 'guide_unpublished', actor, now, reason),
-    ]);
-  } else if (action === 'remove') {
-    const reason = text(body.reason, 'reason', 3, 300);
-    await guideMutation(env, [
-      statement(env, `UPDATE study_guides SET status='removed',title='Removed material',scope='',semester='',
-          current_revision_id=NULL,published_revision_id=NULL,record_version=record_version+1,updated_at=?,reason=?,last_operation=?
-        WHERE id=? AND record_version=? AND status<>'removed'`, now, reason, operation, id, recordVersion),
-      statement(env, `UPDATE study_guide_revisions SET status='delete_pending',delete_after=CASE WHEN status='uploading' THEN upload_deadline ELSE ? END
-        WHERE guide_id=? AND status<>'deleted' AND EXISTS(SELECT 1 FROM study_guides WHERE id=? AND last_operation=?)`,
-        now, id, id, operation),
-      guideAuditStatement(env, id, operation, 'guide_removed', actor, now, reason),
-    ]);
-  } else {
-    throw new WorkerHttpError(404, 'Unknown study guide action.');
-  }
-  if (['publish', 'remove'].includes(action)) await runPrivateCleanup(env).catch(() => console.error(JSON.stringify({event: 'private_cleanup_deferred'})));
-  return json(await guideDetail(env, id));
-}
-
 /** Bounded, idempotent durable retry worker. No public route can call this. */
 export async function runPrivateCleanup(env: ModerationEnv, limit=5) {
   const now=iso();
@@ -1113,6 +798,8 @@ export default {
           if(action?.startsWith('files/') && ['GET','HEAD'].includes(request.method)) {
             return await adminStudyGuideFile(request,env,id,action.slice(6),url.searchParams.get('artifact'));
           }
+          if(action==='metadata' && request.method==='POST') return await updateStudyGuideMetadata(request,env,actor,id);
+          if(action==='revisions' && request.method==='POST') return await uploadStudyGuideRevision(request,env,actor,id);
           if(action && request.method==='POST') return await studyGuideAction(request,env,actor,id,action);
           throw new WorkerHttpError(405,'Method not allowed.');
         }
