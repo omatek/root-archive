@@ -6,7 +6,7 @@ import {CONTRIBUTOR_PRIVACY_CONSENT} from '../site/js/contributor-privacy-consen
 import {
   WorkerHttpError, verifyGoogleStudentToken, parseMultipartWithByteLimit,
   validateAndExtractPayload, verifyTurnstileToken, sanitizeFilename,
-} from './worker';
+} from './shared';
 import {authorizeAdmin, exactOrigin} from './moderation-auth';
 import {IMPORT_ATTESTATION, MAX_IMPORT_FILE, SHA256, normalizeTerm, importRequestMaterial} from '../shared/operator-import.mjs';
 import {validateSlug} from '../shared/study-guide.mjs';

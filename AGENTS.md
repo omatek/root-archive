@@ -32,11 +32,13 @@
 - **Staging & legacy status:** Isolated staging remains active on
   `archive-staging.rootamman.com` (`worker/wrangler.student-staging.jsonc`,
   `scripts/prepare-student-staging.mjs`) and `root-archive-moderation-staging`
-  (`worker/wrangler.moderation.jsonc`, `SUBMISSIONS_ENABLED=false`). Legacy
-  `worker/worker.ts` (`root-archive-worker`) is unrouted/paused in Cloudflare,
-  but still exports shared auth/multipart/Turnstile helpers imported by
-  `worker/moderation.ts` and stays bundled in CI. `production/legacy-artifacts.json`
-  records the 4 legacy R2 objects on hold; do not delete it or touch those objects.
+  (`worker/wrangler.moderation.jsonc`, `SUBMISSIONS_ENABLED=false`). The legacy
+  GitHub-PR Worker source (`worker/worker.ts`, `github.ts`, `cleanup.ts`) and its
+  scripts/tests/docs were retired from the repository; the shared auth,
+  multipart, Turnstile and filename helpers now live in `worker/shared.ts`.
+  The Cloudflare `root-archive-worker` deployment is unrouted/paused and is not
+  managed from this repo. `production/legacy-artifacts.json` records the 4 legacy
+  R2 objects on hold; do not delete it or touch those objects.
   `analytics/` is offline synthetic data only.
 
 ## Development & Verification

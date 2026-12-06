@@ -116,7 +116,7 @@ clearly synthetic resource/long-content tests. Fixtures are never copied to
 | `python3 analytics/generate.py --count 200 --seed 42 --output analytics/output/events.jsonl` | 200 synthetic events |
 | `python3 analytics/analyze.py analytics/output/events.jsonl --output analytics/output/report` | Passed |
 | `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium SCREENSHOT_DIR=/tmp/archive-review npm run test:frontend` | 11 browser scenarios passed |
-| `actionlint .github/workflows/*.yml scripts/fixtures/spoof-publication-check.yml` (pinned v1.7.7, checksum verified) | Passed |
+| `actionlint .github/workflows/*.yml` (pinned v1.7.7, checksum verified) | Passed |
 | `git diff --check` | Passed |
 
 Browser checks cover direct URLs, reload, Back/Forward, query/track/scroll/focus
@@ -156,9 +156,8 @@ keyboard focus), an authorized staging submission and moderation lifecycle,
 Safari/Firefox, screen-reader output, and browser toolbar zoom on actual devices.
 Live OAuth origins, Turnstile hostnames and Worker CORS remain owner configuration.
 
-The existing [publication-enforcement](../publication-enforcement.md) and
-[Pages preview exclusions/audit](../pages-previews.md) remain release prerequisites;
-no pending submission catalog was inspected or copied into a preview. No new
+The legacy publication-enforcement and Pages-preview documents were retired with
+the GitHub-PR stack; no pending submission catalog was inspected or copied into a preview. No new
 Cloudflare configuration is needed for query-based course routing. Rollback is
 a reviewed revert of these frontend commits; no backend or catalog migration
 needs reversing. Do not merge or deploy this draft automatically.

@@ -28,21 +28,15 @@ on independent branches if their file scopes remain separate.
 The README lists exact local commands. Ordinary CI requires no production
 secrets. The separate protected-base publication reporter requires its own
 environment-isolated Checks-only GitHub App credential. Worker checks install from the lockfile, typecheck, dry-run
-bundle, and test signed-token submissions, rollback, cleanup and local
-workerd/emulated R2. Repository checks validate catalogs, trusted publication
-policy/concurrent Git histories, workflows and local measurement, and
+bundle, and run the private moderation, study-guide and operator-import
+tests on local workerd with emulated D1/R2. Repository checks validate catalogs,
+workflows, production-preparation artifacts and local measurement, and
 generate/analyze synthetic records. These do not verify production integration.
 
-For rollout follow [moderation](moderation.md) and [publication enforcement](publication-enforcement.md).
-Require `Submission policy` from a DISTINCT publication App's integration ID,
-existing CI, current branches, independent approval and no main bypass. A check
-name sourced from GitHub Actions does not identify a trusted workflow. Owner App,
-main-only secret environment and ruleset setup plus hosted spoof testing are
-outstanding; do not allow submission merges during bootstrap. Follow the
-[Pages preview exclusions and old-deployment audit](pages-previews.md) before
-enabling submission publication; GitHub checks do not gate Pages previews. The reviewed
-ruleset currently requires a PR but no checks/approvals; legacy protection reads
-were denied by the integration. No live configuration was modified.
+The legacy GitHub-PR submission stack (publication App checks, spoof testing,
+preview exclusions) was retired from this repository; see
+[private moderation](private-moderation.md) for the current boundary. No live
+configuration was modified by that retirement.
 
 Weekly Dependabot PRs cover `/worker` npm and GitHub Actions. Review lockfile,
 release notes and passing checks; no auto-merge exists. Use the Actions page
@@ -60,11 +54,9 @@ storage; the current static frontend still points at the configured live Worker.
 Do not use that live endpoint for local experiments. Use a separate untracked
 local copy/config before browser testing authenticated flows.
 
-Worker bindings: `GITHUB_TOKEN`, `TURNSTILE_SECRET`, `GOOGLE_CLIENT_ID`,
-`GITHUB_OWNER`, `GITHUB_REPO`, `ALLOWED_ORIGIN`, `R2_PUBLIC_BASE_URL`, and
-`BUCKET`. Moderation also uses the reviewed root `moderation.config.json`,
-`CLEANUP_MODE` and `CLEANUP_ORPHAN_DAYS`; defaults leave
-cleanup off with no Cron. Put secrets in ignored `worker/.dev.vars` locally or
+Moderation Worker bindings are listed in `worker/wrangler.production.jsonc`
+(`DB`, `PRIVATE_FILES`, `ASSETS`) with required secrets `ADMIN_EMAILS` and
+`TURNSTILE_SECRET`. Put secrets in ignored `worker/.dev.vars` locally or
 approved Cloudflare secret storage for a human-controlled deployment. Never commit them.
 The existing public client/site identifiers are not secrets.
 
@@ -107,10 +99,9 @@ For failure: stop further changes, retain sanitized evidence and known-good
 SHA/deployment IDs. Use approved Cloudflare rollback controls after confirming
 the previous version's bindings/contracts. Revert repository changes through a
 PR; do not rewrite history. Code rollback does not roll back R2 objects,
-published catalogs or open moderation PRs. Reconcile those separately; never
-bulk-delete resources. Keep approval receipts permanent. Cleanup decisions,
-throughput, dry-run rollout, monitoring and per-key removal/reset are documented
-in [moderation](moderation.md). Code rollback does not restore deleted files.
+published catalogs. Reconcile those separately; never bulk-delete resources.
+Cleanup behavior is documented in [private moderation](private-moderation.md).
+Code rollback does not restore deleted files.
 
 ## Approval boundaries
 

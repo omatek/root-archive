@@ -34,10 +34,6 @@ test('production preparation isolates bindings, emits paused phases and pins the
       assert.equal('ADMIN_EMAILS' in config.vars,false);
       assert.ok(!JSON.stringify(config).includes('GITHUB_TOKEN'));
     }
-    const legacy=JSON.parse(await readFile(resolve(configOutput,'legacy-paused.json')));
-    assert.equal(legacy.vars.LEGACY_SUBMISSIONS_ENABLED,'false');
-    assert.equal(legacy.workers_dev,false);assert.equal(legacy.preview_urls,false);
-    assert.deepEqual(legacy.triggers.crons,[]);
     for(let i=0;i<protectedFiles.length;i++) assert.deepEqual(await readFile(resolve(root,protectedFiles[i])),before[i]);
   } finally {await rm(configOutput,{recursive:true,force:true});}
 });

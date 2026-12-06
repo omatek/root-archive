@@ -1,5 +1,5 @@
 import {createRemoteJWKSet, jwtVerify} from 'jose';
-import {WorkerHttpError} from './worker';
+import {WorkerHttpError} from './shared';
 
 // Only public verification keys are cached, never tokens or request identities.
 // The issuer comes from server configuration and is checked before this lookup.
