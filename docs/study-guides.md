@@ -5,6 +5,7 @@
 ## Storage, routing, and isolation
 
 - **D1 tables (`0007_study_guides.sql`):** `study_guides`, `study_guide_revisions`, and `study_guide_audit`, with single-line triggers updating `catalog_state.generation` on publication metadata changes while excluding aggregate `view_count` and `download_count` increments.
+- **Single-source validation contract (`admin/js/study-guide-contract.mjs` -> `shared/study-guide.mjs`):** Both the Admin Portal (`admin/`), CLI (`scripts/`), and Worker (`worker/`) share one Web-standard validator without a build step.
 - **Private R2 dual artifacts:** Each revision stores both a self-contained HTML5 document (`private/v1/guides/<guideId>/<revisionId>/guide.html`) and its matching pre-compiled browser-exported A4 PDF (`private/v1/guides/<guideId>/<revisionId>/guide.pdf`) in the private R2 bucket.
 - **Live reader route (`/guides/:slug`):** Handled by the moderation Worker on `SITE_ORIGIN` (`https://archive.rootamman.com/guides/*` in production) using a Workers Zone Route ahead of Cloudflare Pages.
   - Streams the active published revision directly from D1 + private R2 with `private, no-store` headers and `Cross-Origin-Opener-Policy: same-origin`.
@@ -12,6 +13,11 @@
   - Enforces a strict hashed Content Security Policy (`default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-...'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'`), validated before storage by `shared/study-guide.mjs` (rejecting inline `on*=` handlers, external `src`/`url()`, `<iframe>`/`<object>`/`<embed>`/`<form>`/`<base>`, and >1 inline `<script>`).
 - **PDF download (`GET|HEAD /download/:id`):** Served from the API origin with `Content-Disposition: attachment; filename="guide-<slug>-<version>.pdf"` and strict sandbox CSP (`FILE_CSP`), keeping private HTML never executable on the API or administrator origins.
 - **Public catalog (`GET /resources`):** Returns published study guides in the same generation-consistent paginated stream with `guide_url`, `asset_url`, `scope`, and `version` (omitting view/download counters). Course pages pin `Study Guides` above regular resource categories.
+
+## Admin Portal editing & isolation
+
+- **Study guides tab (`admin/`):** Administrators can list/search/filter guides, create new private drafts (`create_only=true`), edit metadata (`POST /admin/api/study-guides/:id/metadata`, which updates live catalog listings immediately when published), edit HTML source in a plain-text `<textarea>` with live validation, upload single-artifact (HTML-only or PDF-only) or dual-artifact revisions (`POST /admin/api/study-guides/:id/revisions` with R2 copy-forward to fresh immutable keys), and publish, unpublish, or permanently remove guides.
+- **Source-only rendering & export security:** Guide HTML is never rendered into `innerHTML`, `srcdoc`, or an `<iframe>` in the Admin Portal (`ADMIN_ORIGIN` keeps `script-src 'self'` and `frame-src 'none'`); pre-save inspection uses detached `DOMParser` parsing only. **Download edited HTML source** exports raw source bytes only—opening a downloaded local `file://` HTML file in a browser does **not** inherit the Worker's HTTP CSP and must not be treated as safe.
 
 ## Analytics and lifecycle
 
@@ -30,4 +36,4 @@ node scripts/publish-guide.mjs --dry-run \
   --scope "Weeks 1–6" --version v1
 ```
 
-Upload via Access-protected Admin API (`--upload --origin https://moderation.rootamman.com --execute --publish`) or direct Cloudflare API (`--direct --env staging|production --execute --publish`).
+Upload via Access-protected Admin API (`--upload --origin https://moderation.rootamman.com --execute [--publish]`) or direct Cloudflare API (`--direct --env staging|production --execute [--publish]`). In `--upload` mode, new slugs pass `create_only=true`, while existing slugs look up the current record via `GET /admin/api/study-guides`, apply metadata edits (`/:id/metadata`) when changed, reuse the returned `record_version`, and allow single-artifact `--html` or `--pdf` revision uploads (`/:id/revisions`).
