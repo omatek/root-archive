@@ -122,7 +122,7 @@ test.before(async () => {
     .bind('0006_resource_download_analytics.sql','2026-11-25 09:15:00').run();
 });
 test.beforeEach(async () => {
-  await db.batch(['DELETE FROM study_guide_audit','DELETE FROM study_guide_revisions','DELETE FROM study_guides','DELETE FROM operator_imports','DELETE FROM contributor_authorizations','DELETE FROM moderation_audit','DELETE FROM resources','DELETE FROM file_revisions','DELETE FROM submissions'].map(sql=>db.prepare(sql)));
+  await db.batch(['DELETE FROM quiz_audit','DELETE FROM quiz_revisions','DELETE FROM quizzes','DELETE FROM study_guide_audit','DELETE FROM study_guide_revisions','DELETE FROM study_guides','DELETE FROM operator_imports','DELETE FROM contributor_authorizations','DELETE FROM moderation_audit','DELETE FROM resources','DELETE FROM file_revisions','DELETE FROM submissions'].map(sql=>db.prepare(sql)));
   await db.prepare('UPDATE cleanup_state SET cursor=NULL,version=1 WHERE singleton=1').run();
   const listed=await bucket.list();
   if(listed.objects.length) await bucket.delete(listed.objects.map(o=>o.key));
@@ -1064,7 +1064,7 @@ test('counts survive edits, replacement, unpublication, republication and perman
 test('protected analytics reports historical and current aggregates, zero state and deterministic top results',async()=>{
   const empty=await readAnalytics();
   assert.equal(empty.counter_baseline_at,'2026-11-25T09:15:00.000Z');
-  assert.deepEqual(empty.overview,{total_downloads:0,total_guide_views:0,published_resources:0,published_study_guides:0,downloaded_published_resources:0,top_course:null,top_resource:null});
+  assert.deepEqual(empty.overview,{total_downloads:0,total_guide_views:0,total_quiz_views:0,published_resources:0,published_study_guides:0,published_quizzes:0,downloaded_published_resources:0,top_course:null,top_resource:null});
   assert.deepEqual(empty.resources,[]);
   const published=await approveResource(await create({title:'Published fixture'}));
   const withdrawn=await approveResource(await create({title:'Withdrawn fixture'}));
@@ -1081,8 +1081,10 @@ test('protected analytics reports historical and current aggregates, zero state 
   const result=await read(response);
   assert.equal(result.overview.total_downloads,8);
   assert.equal(result.overview.total_guide_views,0);
+  assert.equal(result.overview.total_quiz_views,0);
   assert.equal(result.overview.published_resources,2);
   assert.equal(result.overview.published_study_guides,0);
+  assert.equal(result.overview.published_quizzes,0);
   assert.equal(result.overview.downloaded_published_resources,1);
   assert.equal(result.overview.top_course.course_id,course.id);
   assert.equal(result.overview.top_resource.id,withdrawn.submission.id);
@@ -1090,8 +1092,8 @@ test('protected analytics reports historical and current aggregates, zero state 
     [withdrawn.submission.id,5,'unpublished'],[published.submission.id,3,'published'],[zero.submission.id,0,'published'],
   ]);
   assert.deepEqual(result.courses,[
-    {course_id:course.id,download_count:8,published_download_count:3,guide_view_count:0},
-    {course_id:otherCourse.id,download_count:0,published_download_count:0,guide_view_count:0},
+    {course_id:course.id,download_count:8,published_download_count:3,guide_view_count:0,quiz_view_count:0},
+    {course_id:otherCourse.id,download_count:0,published_download_count:0,guide_view_count:0,quiz_view_count:0},
   ]);
   for(const jwt of [await studentToken(),await adminToken({email:studentEmail}),await adminToken({},wrongKey)]) {
     assert.ok([401,403].includes((await admin('/admin/api/analytics',{jwt})).status));
@@ -1259,7 +1261,7 @@ test('study guides validate strict HTML/PDF constraints, require admin auth, rew
   assert.equal(stats.overview.total_downloads,1);
   assert.equal(stats.overview.published_resources,1);
   assert.equal(stats.overview.published_study_guides,1);
-  assert.deepEqual(stats.courses,[{course_id:course.id,download_count:1,published_download_count:1,guide_view_count:1}]);
+  assert.deepEqual(stats.courses,[{course_id:course.id,download_count:1,published_download_count:1,guide_view_count:1,quiz_view_count:0}]);
   assert.equal(stats.resources[0].type,'Study Guide');
   assert.equal(stats.resources[0].view_count,1);
   assert.equal(stats.resources[0].download_count,1);
@@ -1795,3 +1797,296 @@ test('external-CSS and legacy inline-CSS study guides both validate and serve cl
   }));
   assert.equal((await bucket.list()).objects.length, 0);
 });
+
+function buildQuizHtml(courseId, overrides = {}) {
+  const data = {
+    schemaVersion: 1,
+    meta: {
+      courseId,
+      title: overrides.title || 'Ethical Hacking Midterm Simulator',
+      scope: overrides.scope || 'Ch 1–3',
+      durationMinutes: overrides.durationMinutes ?? 45,
+      warningSeconds: 300,
+    },
+    sections: [
+      {id: 'A', kicker: 'Section A', title: 'Foundations'},
+    ],
+    questions: overrides.questions || [
+      {
+        id: 'Q1',
+        section: 'A',
+        topic: 'Authorization',
+        marks: 2,
+        prompt: 'What is required before testing?',
+        subparts: [
+          {
+            id: 'Q1_a',
+            type: 'mcq',
+            marks: 2,
+            options: [
+              {key: 'A', text: 'Nothing'},
+              {key: 'B', text: 'Written authorization'},
+            ],
+            correct: 'B',
+            winningText: 'B) Written authorization',
+            citation: '[Ch 1, Slide 12]',
+            explanation: 'Written permission is mandatory.',
+          },
+        ],
+      },
+    ],
+  };
+  const jsonText = JSON.stringify(data).replace(/</g, '\\u003c');
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Quiz Fixture</title>
+  <link rel="stylesheet" href="/styles.css?v=ux-2">
+  <link rel="stylesheet" href="/quiz.css?v=quiz-1">
+</head>
+<body class="quiz-page">
+  <header class="masthead">
+    <a data-quiz-home href="#top">root/archive</a>
+    <a data-quiz-course href="/?course=0000000">Course page</a>
+    <a data-quiz-about href="#about">About root</a>
+  </header>
+  <div id="quiz-control-bar"></div>
+  <main id="quiz-app"></main>
+  <script type="application/json" id="quiz-data">${jsonText}</script>
+  <script src="/quiz-engine.js?v=quiz-1" defer></script>
+</body>
+</html>`;
+}
+
+function quizForm(patch = {}) {
+  const data = new FormData();
+  const cid = patch.course_id ?? course.id;
+  for (const [k, v] of Object.entries({
+    course_id: cid,
+    slug: 'ethical-hacking-midterm-simulator',
+    title: 'Ethical Hacking Midterm Simulator',
+    scope: 'Ch 1–3',
+    semester: '',
+    version: 'v1',
+    html: new File([buildQuizHtml(cid)], 'quiz.html', {type: 'text/html'}),
+    ...patch,
+  })) {
+    if (v !== undefined) data.set(k, v);
+  }
+  return data;
+}
+
+test('quizzes enforce strict CSP and HTML/JSON contract, auth/CSRF/limits, HTMLRewriter links, analytics, catalog generation, and cleanup', async () => {
+  // Anonymous / student / wrong-host requests to admin endpoints fail closed.
+  for (const jwt of ['', await studentToken(), await adminToken({email: studentEmail}), await adminToken({}, wrongKey)]) {
+    assert.ok([401, 403].includes((await admin('/admin/api/quizzes', {jwt})).status));
+    assert.ok([401, 403].includes((await admin('/admin/api/quizzes', {method: 'POST', body: quizForm(), jwt})).status));
+  }
+  assert.equal((await dispatch(new Request(`${publicOrigin}/admin/api/quizzes`, {
+    headers: {'Cf-Access-Jwt-Assertion': await adminToken()},
+  }))).status, 404);
+
+  // Reject unsafe quiz HTML variants (inline <script>, <style>, onclick, Tailwind CDN, mismatched courseId, bad regex).
+  for (const badHtml of [
+    buildQuizHtml(course.id).replace('<main id="quiz-app"></main>', '<main id="quiz-app" onclick="x()"></main>'),
+    buildQuizHtml(course.id).replace('</head>', '<style>body{}</style></head>'),
+    buildQuizHtml(course.id).replace('</head>', '<link rel="stylesheet" href="https://cdn.tailwindcss.com"></head>'),
+    buildQuizHtml(course.id).replace('</body>', '<script>alert(1)</script></body>'),
+    buildQuizHtml(otherCourse.id),
+  ]) {
+    const badRes = await admin('/admin/api/quizzes', {
+      method: 'POST',
+      body: quizForm({html: new File([badHtml], 'bad-quiz.html', {type: 'text/html'})}),
+    });
+    assert.equal(badRes.status, 400);
+  }
+  assert.equal((await bucket.list()).objects.length, 0);
+
+  // Create draft quiz via create_only=true -> unpublished slug stays 404.
+  const createRes = await admin('/admin/api/quizzes', {
+    method: 'POST',
+    body: quizForm({create_only: 'true'}),
+  });
+  assert.equal(createRes.status, 201, await createRes.clone().text());
+  const created = await createRes.json();
+  const id = created.quiz.id;
+  const rev1 = created.quiz.current_revision_id;
+  assert.equal(created.quiz.status, 'draft');
+  assert.equal(created.quiz.item_count, 1);
+  assert.equal(created.quiz.total_marks, 2);
+  assert.equal(created.quiz.duration_minutes, 45);
+  assert.equal(created.public_quiz_url, null);
+  assert.equal((await dispatch(new Request(`${studentOrigin}/quizzes/ethical-hacking-midterm-simulator`))).status, 404);
+
+  // CSRF / Origin / size limit checks on quiz admin mutations.
+  assert.equal((await dispatch(new Request(`${adminOrigin}/admin/api/quizzes/${id}/metadata`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'Cf-Access-Jwt-Assertion': await adminToken(), Origin: adminOrigin},
+    body: JSON.stringify({record_version: created.quiz.record_version, course_id: course.id, title: 'Updated', scope: '', semester: ''}),
+  }))).status, 403);
+  const bigHtml = `<!doctype html><html><body>${'a'.repeat(2 * 1024 * 1024 + 1)}</body></html>`;
+  const bigForm = new FormData();
+  bigForm.set('record_version', String(created.quiz.record_version));
+  bigForm.set('version', 'v2');
+  bigForm.set('html', new File([bigHtml], 'big.html', {type: 'text/html'}));
+  assert.equal((await invokeNode(new Request(`${adminOrigin}/admin/api/quizzes/${id}/revisions`, {
+    method: 'POST',
+    headers: {Origin: adminOrigin, 'X-Requested-With': 'root-admin', 'Cf-Access-Jwt-Assertion': await adminToken()},
+    body: bigForm,
+  }))).status, 413);
+
+  // Publish draft -> public route serves HTML under strict CSP (no unsafe-inline) with rewritten links.
+  const pub = await read(await admin(`/admin/api/quizzes/${id}/publish`, {
+    method: 'POST',
+    body: {record_version: created.quiz.record_version, revision_id: rev1},
+  }));
+  assert.equal(pub.quiz.status, 'published');
+  assert.equal(pub.public_quiz_url, `${studentOrigin}/quizzes/ethical-hacking-midterm-simulator`);
+
+  // Idempotent publish retry succeeds.
+  const idempPub = await admin(`/admin/api/quizzes/${id}/publish`, {
+    method: 'POST',
+    body: {record_version: created.quiz.record_version, revision_id: rev1},
+  });
+  assert.equal(idempPub.status, 200);
+
+  // Trailing slash returns 308 canonical redirect.
+  const slashRes = await dispatch(new Request(`${studentOrigin}/quizzes/ethical-hacking-midterm-simulator/`, {redirect: 'manual'}));
+  assert.equal(slashRes.status, 308);
+  assert.equal(slashRes.headers.get('Location'), `${studentOrigin}/quizzes/ethical-hacking-midterm-simulator`);
+
+  // HEAD and prefetch do not increment view_count; real GET increments view_count.
+  const headRes = await dispatch(new Request(`${studentOrigin}/quizzes/ethical-hacking-midterm-simulator`, {method: 'HEAD'}));
+  assert.equal(headRes.status, 200);
+  const prefetchRes = await dispatch(new Request(`${studentOrigin}/quizzes/ethical-hacking-midterm-simulator`, {
+    headers: {'Sec-Purpose': 'prefetch'},
+  }));
+  assert.equal(prefetchRes.status, 200);
+
+  const liveRes = await dispatch(new Request(`${studentOrigin}/quizzes/ethical-hacking-midterm-simulator`));
+  assert.equal(liveRes.status, 200);
+  assert.equal(
+    liveRes.headers.get('Content-Security-Policy'),
+    "default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+  );
+  assert.equal(liveRes.headers.get('Cross-Origin-Opener-Policy'), 'same-origin');
+  assert.match(liveRes.headers.get('Cache-Control'), /no-store/);
+  const liveBody = await liveRes.text();
+  assert.match(liveBody, new RegExp(`data-quiz-course[^>]*href="/\\?course=${course.id}"`));
+  assert.match(liveBody, /data-quiz-home[^>]*href="\/"/);
+  assert.match(liveBody, /data-quiz-about[^>]*href="\/\?view=about"/);
+
+  // Wait briefly for ctx.waitUntil(recordQuizView) to commit.
+  const viewDeadline = Date.now() + 3000;
+  while (Date.now() < viewDeadline && (await db.prepare('SELECT view_count FROM quizzes WHERE id=?').bind(id).first()).view_count !== 1) {
+    await new Promise(r => setTimeout(r, 15));
+  }
+  assert.equal((await db.prepare('SELECT view_count FROM quizzes WHERE id=?').bind(id).first()).view_count, 1);
+
+  // Public /resources returns Quiz with asset_url: null and quiz_url, and omits view_count.
+  const cat = await publicCatalog();
+  assert.equal(cat.resources.length, 1);
+  assert.deepEqual(cat.resources[0], {
+    id,
+    course_id: course.id,
+    type: 'Quiz',
+    title: 'Ethical Hacking Midterm Simulator',
+    semester: '',
+    contributor: null,
+    created_at: pub.quiz.published_at,
+    asset_url: null,
+    quiz_url: `${studentOrigin}/quizzes/ethical-hacking-midterm-simulator`,
+    scope: 'Ch 1–3',
+    version: 'v1',
+    item_count: 1,
+    total_marks: 2,
+    duration_minutes: 45,
+  });
+
+  // Protected analytics reports quiz view count without inflating download counts.
+  const stats = await readAnalytics();
+  assert.equal(stats.overview.total_downloads, 0);
+  assert.equal(stats.overview.total_guide_views, 0);
+  assert.equal(stats.overview.total_quiz_views, 1);
+  assert.equal(stats.overview.published_resources, 1);
+  assert.equal(stats.overview.published_quizzes, 1);
+  assert.deepEqual(stats.courses, [{course_id: course.id, download_count: 0, published_download_count: 0, guide_view_count: 0, quiz_view_count: 1}]);
+  assert.equal(stats.resources[0].type, 'Quiz');
+  assert.equal(stats.resources[0].view_count, 1);
+  assert.equal(stats.resources[0].download_count, 0);
+
+  // Metadata edit updates course_id, rotates catalog generation, and updates live HTMLRewriter course link.
+  const genBefore = await catalogGeneration();
+  const metaUpd = await read(await admin(`/admin/api/quizzes/${id}/metadata`, {
+    method: 'POST',
+    body: {record_version: pub.quiz.record_version, course_id: otherCourse.id, title: 'Updated Quiz Title', scope: 'Weeks 1–5', semester: 'Fall 2026'},
+  }));
+  assert.notEqual(await catalogGeneration(), genBefore);
+  assert.equal(metaUpd.quiz.course_id, otherCourse.id);
+  const updatedHtml = await (await dispatch(new Request(`${studentOrigin}/quizzes/ethical-hacking-midterm-simulator`))).text();
+  assert.match(updatedHtml, new RegExp(`data-quiz-course[^>]*href="/\\?course=${otherCourse.id}"`));
+
+  // Upload v2 revision with 2 items / 3 marks while v1 remains live until publish.
+  const v2Html = buildQuizHtml(otherCourse.id, {
+    durationMinutes: 30,
+    questions: [
+      {
+        id: 'Q1', section: 'A', topic: 'Topic 1', marks: 3, prompt: 'Two-part prompt',
+        subparts: [
+          {id: 'Q1_a', label: '1a', type: 'mcq', marks: 1, options: [{key: 'A', text: 'One'}, {key: 'B', text: 'Two'}], correct: 'A', winningText: 'A) One', citation: '[Ch 1]', explanation: 'Exp 1'},
+          {id: 'Q1_b', label: '1b', type: 'command', marks: 2, validation: {normalize: ['trim'], allMatch: [{pattern: '^nmap\\b'}]}, winningText: 'nmap', citation: '[Ch 3]', explanation: 'Exp 2'},
+        ],
+      },
+    ],
+  });
+  const revForm = new FormData();
+  revForm.set('record_version', String(metaUpd.quiz.record_version));
+  revForm.set('version', 'v2');
+  revForm.set('html', new File([v2Html], 'quiz-v2.html', {type: 'text/html'}));
+  const revRes = await read(await admin(`/admin/api/quizzes/${id}/revisions`, {method: 'POST', body: revForm}));
+  const rev2 = revRes.quiz.current_revision_id;
+  assert.equal(revRes.has_unpublished_changes, true);
+  assert.equal(revRes.quiz.version, 'v1');
+  assert.equal(revRes.quiz.total_marks, 2);
+
+  // Admin file download serves private HTML with sandbox FILE_CSP.
+  const adminFileRes = await admin(`/admin/api/quizzes/${id}/files/${rev2}`);
+  assert.equal(adminFileRes.status, 200);
+  assert.match(adminFileRes.headers.get('Content-Security-Policy'), /sandbox/);
+  assert.equal(adminFileRes.headers.get('Content-Disposition'), 'attachment; filename="quiz-ethical-hacking-midterm-simulator-v2.html"');
+
+  // Publish v2 -> promotes v2 item_count/total_marks/duration_minutes and cleans up rev1 R2 object.
+  const pub2 = await read(await admin(`/admin/api/quizzes/${id}/publish`, {
+    method: 'POST',
+    body: {record_version: revRes.quiz.record_version, revision_id: rev2},
+  }));
+  assert.equal(pub2.quiz.version, 'v2');
+  assert.equal(pub2.quiz.item_count, 2);
+  assert.equal(pub2.quiz.total_marks, 3);
+  assert.equal(pub2.quiz.duration_minutes, 30);
+  assert.equal((await bucket.list()).objects.length, 1);
+
+  // Unpublish revokes /quizzes/:slug and /resources while retaining private R2 object; remove deletes R2 object cleanly.
+  const unpub = await read(await admin(`/admin/api/quizzes/${id}/unpublish`, {
+    method: 'POST',
+    body: {record_version: pub2.quiz.record_version, reason: 'Reviewing update'},
+  }));
+  assert.equal(unpub.quiz.status, 'unpublished');
+  assert.equal((await dispatch(new Request(`${studentOrigin}/quizzes/ethical-hacking-midterm-simulator`))).status, 404);
+  assert.equal((await publicCatalog()).resources.length, 0);
+  assert.equal((await bucket.list()).objects.length, 1);
+
+  // Run cleanup inventory sweep while object is active -> must NOT log unassociated object error.
+  await cleanup();
+  assert.equal((await bucket.list()).objects.length, 1);
+
+  const removed = await read(await admin(`/admin/api/quizzes/${id}/remove`, {
+    method: 'POST',
+    body: {record_version: unpub.quiz.record_version, reason: 'Retired fixture'},
+  }));
+  assert.equal(removed.quiz.status, 'removed');
+  assert.equal(removed.quiz.title, 'Removed material');
+  assert.equal((await bucket.list()).objects.length, 0);
+});
+

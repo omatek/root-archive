@@ -10,6 +10,12 @@ import {
 import {authorizeAdmin, exactOrigin} from './moderation-auth';
 import {IMPORT_ATTESTATION, MAX_IMPORT_FILE, SHA256, normalizeTerm, importRequestMaterial} from '../shared/operator-import.mjs';
 import {validateSlug} from '../shared/study-guide.mjs';
+import {validateSlug as validateQuizSlug} from '../shared/quiz.mjs';
+import {
+  type QuizRevision,
+  adminQuizFile, listQuizzes, quizAction, quizDetail, quizNotFound,
+  serveQuiz, updateQuizMetadata, uploadQuiz, uploadQuizRevision,
+} from './quizzes';
 import {
   type StudyGuide, type StudyGuideRevision,
   adminStudyGuideFile, guideDetail, listStudyGuides, recordGuideDownload,
@@ -63,7 +69,8 @@ interface Resource {
 }
 interface PublicCatalogRow {
   id: string; course_id: string; type: string; title: string; semester: string; contributor: string | null;
-  slug: string | null; scope: string | null; version: string | null; published_at: string;
+  slug: string | null; scope: string | null; version: string | null;
+  item_count: number | null; total_marks: number | null; duration_minutes: number | null; published_at: string;
 }
 interface Metadata {course_id: string; type: string; title: string; semester: string; contributor: string | null}
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -184,7 +191,15 @@ export function resolveSiteOrigin(env: ModerationEnv) {
   const firstAllowed = env.ALLOWED_ORIGIN?.split(',').map(x => x.trim()).find(Boolean);
   return firstAllowed ? exactOrigin(firstAllowed) : null;
 }
-function publicRecord(r: PublicCatalogRow | (Resource & {slug?: string | null; scope?: string | null; version?: string | null}), env: ModerationEnv, siteOrigin = resolveSiteOrigin(env)) {
+function publicRecord(r: PublicCatalogRow | (Resource & {slug?: string | null; scope?: string | null; version?: string | null; item_count?: number | null; total_marks?: number | null; duration_minutes?: number | null}), env: ModerationEnv, siteOrigin = resolveSiteOrigin(env)) {
+  if (r.type === 'Quiz' && r.slug && siteOrigin) {
+    return {
+      id: r.id, course_id: r.course_id, type: r.type, title: r.title, semester: r.semester,
+      contributor: r.contributor, created_at: r.published_at, asset_url: null,
+      quiz_url: `${siteOrigin}/quizzes/${r.slug}`, scope: r.scope ?? '', version: r.version ?? 'v1',
+      item_count: r.item_count ?? null, total_marks: r.total_marks ?? null, duration_minutes: r.duration_minutes ?? null,
+    };
+  }
   const base = {id: r.id, course_id: r.course_id, type: r.type, title: r.title, semester: r.semester,
     contributor: r.contributor, created_at: r.published_at, asset_url: `${env.PUBLIC_API_ORIGIN}/download/${r.id}`};
   if (r.type === 'Study Guide' && r.slug && siteOrigin) {
@@ -242,12 +257,15 @@ async function listPublic(url: URL, env: ModerationEnv, siteOrigin = resolveSite
   // pages affected by withdrawal. Never assemble pages from different states.
   const [state, rows] = await env.DB.batch<{generation:string} | PublicCatalogRow>([
     statement(env,'SELECT generation FROM catalog_state WHERE singleton=1'),
-    statement(env, `SELECT id,course_id,type,title,semester,contributor,NULL AS slug,NULL AS scope,NULL AS version,published_at
+    statement(env, `SELECT id,course_id,type,title,semester,contributor,NULL AS slug,NULL AS scope,NULL AS version,NULL AS item_count,NULL AS total_marks,NULL AS duration_minutes,published_at
       FROM resources WHERE status='published' ${course ? 'AND course_id=?' : ''}
       UNION ALL
-      SELECT id,course_id,'Study Guide' AS type,title,semester,NULL AS contributor,slug,scope,version,published_at
+      SELECT id,course_id,'Study Guide' AS type,title,semester,NULL AS contributor,slug,scope,version,NULL AS item_count,NULL AS total_marks,NULL AS duration_minutes,published_at
       FROM study_guides WHERE status='published' AND published_at IS NOT NULL ${course ? 'AND course_id=?' : ''}
-      ORDER BY published_at DESC,id LIMIT 201 OFFSET ?`, ...(course ? [course, course, offset] : [offset])),
+      UNION ALL
+      SELECT id,course_id,'Quiz' AS type,title,semester,NULL AS contributor,slug,scope,version,item_count,total_marks,duration_minutes,published_at
+      FROM quizzes WHERE status='published' AND published_at IS NOT NULL ${course ? 'AND course_id=?' : ''}
+      ORDER BY published_at DESC,id LIMIT 201 OFFSET ?`, ...(course ? [course, course, course, offset] : [offset])),
   ]);
   const current = (state.results[0] as {generation:string}).generation;
   if (generation !== null && generation !== current) return json({success:false,code:'catalog_changed',
@@ -312,39 +330,49 @@ async function download(request: Request, env: ModerationEnv, id: string, ctx: E
 }
 async function downloadAnalytics(env: ModerationEnv) {
   type AnalyticsResource = Pick<Resource,'id'|'course_id'|'title'|'type'|'status'> & {download_count:number; view_count:number | null};
-  const [resourceRows, guideRows, baseline] = await Promise.all([
+  const [resourceRows, guideRows, quizRows, baseline] = await Promise.all([
     statement(env,`SELECT id,course_id,title,type,status,download_count,NULL AS view_count FROM resources`).all<AnalyticsResource>(),
     statement(env,`SELECT id,course_id,title,'Study Guide' AS type,status,download_count,view_count FROM study_guides WHERE status<>'draft'`).all<AnalyticsResource>(),
+    statement(env,`SELECT id,course_id,title,'Quiz' AS type,status,0 AS download_count,view_count FROM quizzes WHERE status<>'draft'`).all<AnalyticsResource>(),
     statement(env,"SELECT strftime('%Y-%m-%dT%H:%M:%fZ',applied_at) AS at FROM d1_migrations WHERE name='0006_resource_download_analytics.sql'")
       .first<{at:string}>(),
   ]);
-  const resources = [...resourceRows.results, ...guideRows.results].sort((a,b) =>
+  const resources = [...resourceRows.results, ...guideRows.results, ...quizRows.results].sort((a,b) =>
     b.download_count - a.download_count || (b.view_count ?? 0) - (a.view_count ?? 0)
     || a.title.localeCompare(b.title, undefined, {sensitivity:'base'}) || a.id.localeCompare(b.id));
-  const byCourse = new Map<string,{course_id:string; download_count:number; published_download_count:number; guide_view_count:number}>();
-  let total_downloads = 0, total_guide_views = 0, published_resources = 0, published_study_guides = 0, downloaded_published_resources = 0;
+  const byCourse = new Map<string,{course_id:string; download_count:number; published_download_count:number; guide_view_count:number; quiz_view_count:number}>();
+  let total_downloads = 0, total_guide_views = 0, total_quiz_views = 0, published_resources = 0, published_study_guides = 0, published_quizzes = 0, downloaded_published_resources = 0;
   for (const resource of resources) {
-    const {course_id, download_count, view_count, status} = resource;
-    const course = byCourse.get(course_id) ?? {course_id, download_count:0, published_download_count:0, guide_view_count:0};
+    const {course_id, type, download_count, view_count, status} = resource;
+    const course = byCourse.get(course_id) ?? {course_id, download_count:0, published_download_count:0, guide_view_count:0, quiz_view_count:0};
     total_downloads += download_count;
     course.download_count += download_count;
     if (view_count != null) {
-      total_guide_views += view_count;
-      course.guide_view_count += view_count;
+      if (type === 'Quiz') {
+        total_quiz_views += view_count;
+        course.quiz_view_count += view_count;
+      } else {
+        total_guide_views += view_count;
+        course.guide_view_count += view_count;
+      }
     }
     if (status === 'published') {
       published_resources++;
-      if (view_count != null) published_study_guides++;
+      if (view_count != null) {
+        if (type === 'Quiz') published_quizzes++;
+        else published_study_guides++;
+      }
       if (download_count > 0) downloaded_published_resources++;
       course.published_download_count += download_count;
     }
     byCourse.set(course_id,course);
   }
-  const courses = [...byCourse.values()].sort((a,b) => b.download_count-a.download_count || b.guide_view_count-a.guide_view_count || a.course_id.localeCompare(b.course_id));
+  const courses = [...byCourse.values()].sort((a,b) =>
+    b.download_count-a.download_count || b.guide_view_count-a.guide_view_count || b.quiz_view_count-a.quiz_view_count || a.course_id.localeCompare(b.course_id));
   return json({
     counter_baseline_at: baseline?.at ?? null,
     overview: {
-      total_downloads, total_guide_views, published_resources, published_study_guides, downloaded_published_resources,
+      total_downloads, total_guide_views, total_quiz_views, published_resources, published_study_guides, published_quizzes, downloaded_published_resources,
       top_course: courses[0]?.download_count ? courses[0] : null,
       top_resource: resources[0]?.download_count ? resources[0] : null,
     },
@@ -689,6 +717,7 @@ export async function runPrivateCleanup(env: ModerationEnv, limit=5) {
       AND NOT EXISTS(SELECT 1 FROM file_revisions WHERE submission_id=submissions.id AND status='uploading' AND upload_deadline>?)`,now,new Date(Date.now()-HOUR).toISOString(),now),
     statement(env,`UPDATE file_revisions SET status='delete_pending',delete_after=? WHERE status='uploading' AND upload_deadline<=?`,now,now),
     statement(env,`UPDATE study_guide_revisions SET status='delete_pending',delete_after=? WHERE status='uploading' AND upload_deadline<=?`,now,now),
+    statement(env,`UPDATE quiz_revisions SET status='delete_pending',delete_after=? WHERE status='uploading' AND upload_deadline<=?`,now,now),
   ]);
   // A delayed/ambiguous R2 PUT can outlive the first delete attempt. Reconcile
   // a bounded private prefix page forever, even after a revision is tombstoned.
@@ -700,11 +729,14 @@ export async function runPrivateCleanup(env: ModerationEnv, limit=5) {
     for(const object of objects.objects) {
       const revision=await statement(env,'SELECT id,status FROM file_revisions WHERE object_key=?',object.key).first<{id:string;status:string}>();
       const guideRevision=revision ? null : await statement(env,'SELECT id,status FROM study_guide_revisions WHERE html_object_key=? OR pdf_object_key=?',object.key,object.key).first<{id:string;status:string}>();
+      const quizRevision=(revision || guideRevision) ? null : await statement(env,'SELECT id,status FROM quiz_revisions WHERE html_object_key=?',object.key).first<{id:string;status:string}>();
       if(revision?.status==='deleted') {
         await statement(env,"UPDATE file_revisions SET status='delete_pending',delete_after=?,deleted_at=NULL WHERE id=? AND status='deleted'",now,revision.id).run();
       } else if(guideRevision?.status==='deleted') {
         await statement(env,"UPDATE study_guide_revisions SET status='delete_pending',delete_after=?,deleted_at=NULL WHERE id=? AND status='deleted'",now,guideRevision.id).run();
-      } else if(!revision && !guideRevision) console.error(JSON.stringify({event:'private_unassociated_object_requires_review'}));
+      } else if(quizRevision?.status==='deleted') {
+        await statement(env,"UPDATE quiz_revisions SET status='delete_pending',delete_after=?,deleted_at=NULL WHERE id=? AND status='deleted'",now,quizRevision.id).run();
+      } else if(!revision && !guideRevision && !quizRevision) console.error(JSON.stringify({event:'private_unassociated_object_requires_review'}));
     }
     await statement(env,'UPDATE cleanup_state SET cursor=?,scanned_at=?,version=version+1 WHERE singleton=1 AND version=?',objects.truncated?(objects.cursor??null):null,now,scan.version).run();
   }
@@ -739,7 +771,22 @@ export async function runPrivateCleanup(env: ModerationEnv, limit=5) {
       console.error(JSON.stringify({event:'study_guide_cleanup_retry',revision_id:rev.id}));
     }
   }
-  return {processed:rows.results.length + guideRows.results.length};
+  const quizRows=await statement(env,`SELECT * FROM quiz_revisions WHERE status='delete_pending' AND delete_after<=?
+    AND NOT EXISTS(SELECT 1 FROM quizzes WHERE (published_revision_id=quiz_revisions.id AND status IN ('published','unpublished'))
+      OR (current_revision_id=quiz_revisions.id AND status IN ('draft','published','unpublished')))
+    ORDER BY delete_after,id LIMIT ?`,now,Math.min(10,Math.max(1,limit))).all<QuizRevision>();
+  for(const rev of quizRows.results) {
+    try {
+      await env.PRIVATE_FILES.delete(rev.html_object_key);
+      await statement(env,`UPDATE quiz_revisions SET status='deleted',html_etag=NULL,deleted_at=?,last_delete_error=NULL,
+        delete_attempts=delete_attempts+1 WHERE id=? AND status='delete_pending'`,now,rev.id).run();
+    } catch {
+      await statement(env,`UPDATE quiz_revisions SET delete_attempts=delete_attempts+1,last_delete_error='storage_delete_failed',delete_after=?
+        WHERE id=? AND status='delete_pending'`,new Date(Date.now()+5*60000).toISOString(),rev.id).run();
+      console.error(JSON.stringify({event:'quiz_cleanup_retry',revision_id:rev.id}));
+    }
+  }
+  return {processed:rows.results.length + guideRows.results.length + quizRows.results.length};
 }
 
 export default {
@@ -803,6 +850,23 @@ export default {
           if(action && request.method==='POST') return await studyGuideAction(request,env,actor,id,action);
           throw new WorkerHttpError(405,'Method not allowed.');
         }
+        if(url.pathname==='/admin/api/quizzes') {
+          if(request.method==='GET') return await listQuizzes(url,env);
+          if(request.method==='POST') return await uploadQuiz(request,env,actor);
+          throw new WorkerHttpError(405,'Method not allowed.');
+        }
+        const quizAdminMatch=/^\/admin\/api\/quizzes\/([^/]+)(?:\/(.*))?$/.exec(url.pathname);
+        if(quizAdminMatch) {
+          const [,id,action]=quizAdminMatch;assertId(id);
+          if(!action && request.method==='GET') return json(await quizDetail(env,id));
+          if(action?.startsWith('files/') && ['GET','HEAD'].includes(request.method)) {
+            return await adminQuizFile(request,env,id,action.slice(6));
+          }
+          if(action==='metadata' && request.method==='POST') return await updateQuizMetadata(request,env,actor,id);
+          if(action==='revisions' && request.method==='POST') return await uploadQuizRevision(request,env,actor,id);
+          if(action && request.method==='POST') return await quizAction(request,env,actor,id,action);
+          throw new WorkerHttpError(405,'Method not allowed.');
+        }
         const match=/^\/admin\/api\/submissions\/([^/]+)(?:\/(.*))?$/.exec(url.pathname);
         if(match) {
           const [,id,action]=match;assertId(id);
@@ -836,6 +900,22 @@ export default {
         if(url.pathname==='/guides' || url.pathname.startsWith('/guides/')) {
           if(!['GET','HEAD'].includes(request.method)) throw new WorkerHttpError(405,'Method not allowed.');
           return studyGuideNotFound();
+        }
+        const quizSlashMatch=/^\/quizzes\/([^/]+)\/$/.exec(url.pathname);
+        if(quizSlashMatch) {
+          if(!['GET','HEAD'].includes(request.method)) throw new WorkerHttpError(405,'Method not allowed.');
+          const valid=validateQuizSlug(quizSlashMatch[1]);
+          if(!valid) return quizNotFound();
+          return new Response(null,{status:308,headers:{...PRIVATE_HEADERS,Location:`${siteOrigin}/quizzes/${valid}`}});
+        }
+        const quizMatch=/^\/quizzes\/([^/]+)$/.exec(url.pathname);
+        if(quizMatch) {
+          if(!['GET','HEAD'].includes(request.method)) throw new WorkerHttpError(405,'Method not allowed.');
+          return await serveQuiz(request,env,quizMatch[1],ctx,siteOrigin);
+        }
+        if(url.pathname==='/quizzes' || url.pathname.startsWith('/quizzes/')) {
+          if(!['GET','HEAD'].includes(request.method)) throw new WorkerHttpError(405,'Method not allowed.');
+          return quizNotFound();
         }
         throw new WorkerHttpError(404,'Endpoint not found.');
       }

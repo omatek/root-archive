@@ -1090,3 +1090,41 @@ test('interactive Study Guides pin first with safe reader and PDF links while co
     await accessible(p);
   } finally { await s.close(); }
 });
+
+test('interactive Quizzes render with Start quiz CTA and are excluded from student uploads', async () => {
+  const quizId = '32345678-1234-4123-8123-123456789abc';
+  const noteId = '42345678-1234-4123-8123-123456789abc';
+  const quiz = {
+    id: quizId, course_id: '0403375', type: 'Quiz',
+    title: 'Ethical Hacking & Cybersecurity Ethics Midterm Simulator',
+    semester: '', contributor: null, created_at: '2026-12-12T00:00:00.000Z',
+    asset_url: null,
+    quiz_url: 'https://archive.rootamman.com/quizzes/ethical-hacking-midterm-simulator',
+    scope: 'Ch 1–3 (Slide 40 Cutoff)', version: 'v1', item_count: 20, total_marks: 20, duration_minutes: 45,
+  };
+  const regular = {
+    id: noteId, course_id: '0403375', type: 'Notes', title: 'Enumeration summary',
+    semester: 'Fall 2026', contributor: null, created_at: '2026-12-10T00:00:00.000Z',
+    asset_url: `https://api.rootamman.com/download/${noteId}`,
+  };
+  const s = await setup({privateModeration: true, resources: [regular, quiz]});
+  const p = s.page;
+  try {
+    await s.goto('/?course=0403375');
+    assert.deepEqual(await p.locator('.resource-group h3').allTextContents(), ['Quizzes · 1', 'Notes · 1']);
+    const quizRow = p.locator('.resource-row.is-quiz');
+    assert.equal(await quizRow.count(), 1);
+    assert.match(await quizRow.locator('.resource-meta').innerText(), /Quiz · Ch 1–3 \(Slide 40 Cutoff\) · 20 marks · 45 min · v1/);
+    const startLink = quizRow.locator('a.guide-open');
+    assert.equal(await startLink.getAttribute('href'), quiz.quiz_url);
+    assert.equal(await startLink.getAttribute('data-nav'), null);
+    assert.match(await startLink.innerText(), /Start quiz/);
+    assert.match(await quizRow.locator('.download-notice').innerText(), /Client-side practice\./);
+    await openContribution(p, false);
+    assert.deepEqual(await p.locator('#contribution-type option').allTextContents(), ['Choose a type', ...TYPES]);
+    assert.equal(TYPES.includes('Quiz'), false);
+    await p.keyboard.press('Escape');
+    for (const width of [320, 1440]) { await p.setViewportSize({width, height: 900}); await noOverflow(p); }
+    await accessible(p);
+  } finally { await s.close(); }
+});

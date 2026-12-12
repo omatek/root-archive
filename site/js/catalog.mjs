@@ -32,37 +32,54 @@ export function parseCatalog(courses, resources, { allowEmptySemester = false, d
   }
   const seen = new Set();
   for (const resource of resources) {
+    const isQuiz = resource?.type === 'Quiz';
     requireValid(object(resource) && clean(resource.id, 1, 80) && !seen.has(resource.id)
       && byId.has(resource.course_id) && CATALOG_TYPES.includes(resource.type)
       && clean(resource.title, 3, 120) && (clean(resource.semester, 4, 20) || (allowEmptySemester && resource.semester === ''))
       && (resource.contributor == null || clean(resource.contributor, 1, 40))
-      && clean(resource.asset_url, 1, 4096) && httpsUrl(resource.asset_url)
+      && (isQuiz ? resource.asset_url == null : clean(resource.asset_url, 1, 4096) && httpsUrl(resource.asset_url))
       && typeof resource.created_at === 'string'
       && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(resource.created_at)
       && Number.isFinite(Date.parse(resource.created_at))
       && new Date(resource.created_at).toISOString() === resource.created_at);
     if (resource.type === 'Study Guide') {
       requireValid(clean(resource.guide_url, 1, 4096) && httpsUrl(resource.guide_url)
+        && resource.quiz_url == null
         && (resource.scope == null || resource.scope === '' || cleanText(resource.scope, 1, 60) !== null)
         && (resource.version == null || resource.version === '' || (typeof resource.version === 'string' && /^v\d+(?:\.\d+)?$/.test(resource.version) && resource.version.length <= 16)));
       const guide = new URL(resource.guide_url);
       const slugMatch = /^\/guides\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(guide.pathname);
       requireValid(!!slugMatch && slugMatch[1].length >= 3 && slugMatch[1].length <= 80 && !guide.search && !guide.hash
         && (!guideOrigin || guide.origin === guideOrigin));
+    } else if (isQuiz) {
+      requireValid(clean(resource.quiz_url, 1, 4096) && httpsUrl(resource.quiz_url)
+        && resource.guide_url == null
+        && (resource.scope == null || resource.scope === '' || cleanText(resource.scope, 1, 60) !== null)
+        && (resource.version == null || resource.version === '' || (typeof resource.version === 'string' && /^v\d+(?:\.\d+)?$/.test(resource.version) && resource.version.length <= 16))
+        && (resource.item_count == null || (Number.isSafeInteger(resource.item_count) && resource.item_count >= 1 && resource.item_count <= 500))
+        && (resource.total_marks == null || (Number.isSafeInteger(resource.total_marks) && resource.total_marks >= 1 && resource.total_marks <= 1000))
+        && (resource.duration_minutes == null || (Number.isSafeInteger(resource.duration_minutes) && resource.duration_minutes >= 0 && resource.duration_minutes <= 360)));
+      const quiz = new URL(resource.quiz_url);
+      const slugMatch = /^\/quizzes\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(quiz.pathname);
+      requireValid(!!slugMatch && slugMatch[1].length >= 3 && slugMatch[1].length <= 80 && !quiz.search && !quiz.hash
+        && (!guideOrigin || quiz.origin === guideOrigin));
     } else {
-      requireValid(resource.guide_url == null);
+      requireValid(resource.guide_url == null && resource.quiz_url == null);
     }
     if (downloadOrigin) {
-      const download = new URL(resource.asset_url);
-      requireValid(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(resource.id)
-        && download.origin === downloadOrigin && download.pathname === `/download/${resource.id}`
-        && !download.search && !download.hash);
+      requireValid(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(resource.id));
+      if (!isQuiz) {
+        const download = new URL(resource.asset_url);
+        requireValid(download.origin === downloadOrigin && download.pathname === `/download/${resource.id}`
+          && !download.search && !download.hash);
+      }
     }
     seen.add(resource.id);
     byId.get(resource.course_id).resources.push({
       ...resource,
-      asset_url: httpsUrl(resource.asset_url),
+      asset_url: isQuiz ? null : httpsUrl(resource.asset_url),
       ...(resource.type === 'Study Guide' ? { guide_url: httpsUrl(resource.guide_url) } : {}),
+      ...(isQuiz ? { quiz_url: httpsUrl(resource.quiz_url) } : {}),
     });
   }
   for (const course of byId.values()) course.resources.sort((a, b) => b.created_at.localeCompare(a.created_at));
