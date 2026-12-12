@@ -177,26 +177,43 @@ function renderResources(course, container, type = '') {
     const list = el('ul', 'resource-list');
     for (const resource of resources) {
       const isGuide = resource.type === 'Study Guide';
-      const row = el('li', `resource-row${isGuide ? ' is-study-guide' : ''}`);
+      const isQuiz = resource.type === 'Quiz';
+      const row = el('li', `resource-row${isGuide ? ' is-study-guide' : isQuiz ? ' is-quiz' : ''}`);
       const info = el('div');
       info.append(el('h4', '', resource.title));
       info.append(el('p', 'resource-meta', (isGuide
         ? [resource.type, resource.scope, resource.version, resource.semester, resource.contributor && `Shared by ${resource.contributor}`]
-        : [resource.type, resource.semester, resource.contributor && `Shared by ${resource.contributor}`]
+        : isQuiz
+          ? [
+              resource.type,
+              resource.scope,
+              resource.total_marks ? `${resource.total_marks} marks` : '',
+              resource.duration_minutes ? `${resource.duration_minutes} min` : '',
+              resource.version,
+              resource.semester,
+              resource.contributor && `Shared by ${resource.contributor}`,
+            ]
+          : [resource.type, resource.semester, resource.contributor && `Shared by ${resource.contributor}`]
       ).filter(Boolean).join(' · ')));
-      const actions = el('div', `resource-actions${isGuide ? ' study-guide-actions' : ''}`);
+      const actions = el('div', `resource-actions${isGuide ? ' study-guide-actions' : isQuiz ? ' quiz-actions' : ''}`);
       const notice = el('p', 'download-notice');
-      notice.append('Download for personal study. See the ', link('Terms of Use', './policies/terms-of-use.html'), ' for reuse and sharing.');
-      if (isGuide) {
-        const readGuide = link('Read interactive guide ↗', resource.guide_url, 'button guide-open');
-        const downloadPdf = externalLink('Download PDF ↗', resource.asset_url, 'resource-open');
-        downloadPdf.setAttribute('aria-label', `Download ${resource.title} PDF (opens in a new tab)`);
-        actions.append(readGuide, downloadPdf, notice);
+      if (isQuiz) {
+        notice.append('Client-side practice. See the ', link('Terms of Use', './policies/terms-of-use.html'), ' for reuse and sharing.');
+        const startQuiz = link('Start quiz ↗', resource.quiz_url, 'button guide-open');
+        actions.append(startQuiz, notice);
       } else {
-        const extension = /\.(pdf|docx|zip|png|jpg)$/i.exec(new URL(resource.asset_url).pathname)?.[1].toUpperCase();
-        const open = externalLink(extension === 'ZIP' ? 'Open ZIP ↗' : `Open ${extension || 'file'} ↗`, resource.asset_url, 'resource-open');
-        open.setAttribute('aria-label', `Open ${resource.title} (opens in a new tab)`);
-        actions.append(open, notice);
+        notice.append('Download for personal study. See the ', link('Terms of Use', './policies/terms-of-use.html'), ' for reuse and sharing.');
+        if (isGuide) {
+          const readGuide = link('Read interactive guide ↗', resource.guide_url, 'button guide-open');
+          const downloadPdf = externalLink('Download PDF ↗', resource.asset_url, 'resource-open');
+          downloadPdf.setAttribute('aria-label', `Download ${resource.title} PDF (opens in a new tab)`);
+          actions.append(readGuide, downloadPdf, notice);
+        } else {
+          const extension = /\.(pdf|docx|zip|png|jpg)$/i.exec(new URL(resource.asset_url).pathname)?.[1].toUpperCase();
+          const open = externalLink(extension === 'ZIP' ? 'Open ZIP ↗' : `Open ${extension || 'file'} ↗`, resource.asset_url, 'resource-open');
+          open.setAttribute('aria-label', `Open ${resource.title} (opens in a new tab)`);
+          actions.append(open, notice);
+        }
       }
       row.append(info, actions); list.append(row);
     }

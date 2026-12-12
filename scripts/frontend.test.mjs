@@ -190,7 +190,7 @@ test('directory pagination bounds and filters cover the complete catalog exactly
 });
 
 test('catalog accepts valid interactive Study Guides and enforces guide_url origin/path contracts', () => {
-  assert.deepEqual(CATALOG_TYPES, ['Study Guide', ...TYPES]);
+  assert.deepEqual(CATALOG_TYPES, ['Study Guide', 'Quiz', ...TYPES]);
   const id = '12345678-1234-4123-8123-123456789abc';
   const guide = {
     id, course_id: '0403272', type: 'Study Guide', title: 'Data & Security Analytics — Midterm Guide',
@@ -215,5 +215,44 @@ test('catalog accepts valid interactive Study Guides and enforces guide_url orig
   assert.throws(() => parseCatalog(courses, [{
     ...sample, id, semester: '', asset_url: `https://api.rootamman.com/download/${id}`,
     guide_url: 'https://archive.rootamman.com/guides/should-be-rejected',
+  }], policy));
+});
+
+test('catalog accepts valid interactive Quizzes with null asset_url and enforces quiz_url origin/path contracts', () => {
+  const id = '32345678-1234-4123-8123-123456789abc';
+  const quiz = {
+    id, course_id: '0403375', type: 'Quiz', title: 'Ethical Hacking & Cybersecurity Ethics Midterm Simulator',
+    semester: '', contributor: null, asset_url: null,
+    quiz_url: 'https://archive.rootamman.com/quizzes/ethical-hacking-midterm-simulator',
+    scope: 'Ch 1–3 (Slide 40 Cutoff)', version: 'v1', item_count: 20, total_marks: 20, duration_minutes: 45,
+    created_at: '2026-12-12T00:00:00.000Z',
+  };
+  const policy = { allowEmptySemester: true, downloadOrigin: 'https://api.rootamman.com', guideOrigin: 'https://archive.rootamman.com' };
+  const catalog = parseCatalog(courses, [quiz], policy);
+  const parsed = catalog.byId.get('0403375').resources[0];
+  assert.equal(parsed.quiz_url, quiz.quiz_url);
+  assert.equal(parsed.asset_url, null);
+
+  for (const patch of [
+    { quiz_url: undefined },
+    { asset_url: `https://api.rootamman.com/download/${id}` },
+    { guide_url: 'https://archive.rootamman.com/guides/foo' },
+    { quiz_url: 'https://evil.invalid/quizzes/ethical-hacking-midterm-simulator' },
+    { quiz_url: 'https://archive.rootamman.com/quizzes/Bad_Slug' },
+    { quiz_url: 'https://archive.rootamman.com/quizzes/ab' },
+    { quiz_url: 'https://archive.rootamman.com/quizzes/sim?preview=1' },
+    { quiz_url: 'https://archive.rootamman.com/guides/ethical-hacking-midterm-simulator' },
+    { item_count: 0 },
+    { total_marks: -1 },
+    { duration_minutes: 500 },
+  ]) {
+    assert.throws(() => parseCatalog(courses, [{ ...quiz, ...patch }], policy));
+  }
+  assert.throws(() => parseCatalog(courses, [{
+    ...sample, id, semester: '', asset_url: null,
+  }], policy));
+  assert.throws(() => parseCatalog(courses, [{
+    ...sample, id, semester: '', asset_url: `https://api.rootamman.com/download/${id}`,
+    quiz_url: 'https://archive.rootamman.com/quizzes/should-be-rejected',
   }], policy));
 });

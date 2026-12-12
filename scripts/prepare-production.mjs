@@ -14,7 +14,7 @@ export const MIGRATIONS = [
   '0001_private_moderation.sql', '0002_catalog_generation.sql',
   '0003_contributor_authorizations.sql', '0004_contributor_privacy_consent.sql',
   '0005_operator_imports.sql', '0006_resource_download_analytics.sql',
-  '0007_study_guides.sql',
+  '0007_study_guides.sql', '0008_quizzes.sql',
 ];
 
 export async function assertProductionPolicies(settings) {
@@ -69,9 +69,10 @@ export async function prepareProduction(settings, {pages = false,
   const adminRoute = {pattern:'moderation.rootamman.com', custom_domain:true, zone_id:'fc80d6a45a703d0fe4d1876f1380870f'};
   const publicRoute = {...adminRoute, pattern:'api.rootamman.com'};
   const guidesRoute = {pattern:'archive.rootamman.com/guides/*', zone_id:'fc80d6a45a703d0fe4d1876f1380870f'};
+  const quizzesRoute = {pattern:'archive.rootamman.com/quizzes/*', zone_id:'fc80d6a45a703d0fe4d1876f1380870f'};
   await mkdir(configOutput, {recursive:true});
   for (const [filename, routes] of [['moderation-unrouted.json', []], ['moderation-admin.json', [adminRoute]],
-    ['moderation-cutover.json', [adminRoute, publicRoute, guidesRoute]]]) {
+    ['moderation-cutover.json', [adminRoute, publicRoute, guidesRoute, quizzesRoute]]]) {
     await writeFile(resolve(configOutput, filename), JSON.stringify({...backend, routes}, null, 2) + '\n');
   }
   if (pages) {

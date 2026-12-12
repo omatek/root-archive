@@ -42,6 +42,6 @@ export const FILE_POLICIES = {
 
 export const TRACKS = ['CS', 'AI', 'Cybersecurity'];
 export const TYPES = ['Practice Questions', 'Summary', 'Notes', 'Test Bank', 'Other'];
-export const CATALOG_TYPES = ['Study Guide', ...TYPES];
-export const TYPE_HEADINGS = { 'Study Guide': 'Study Guides', 'Practice Questions': 'Practice Questions', Summary: 'Summaries', Notes: 'Notes', 'Test Bank': 'Test Banks', Other: 'Other resources' };
+export const CATALOG_TYPES = ['Study Guide', 'Quiz', ...TYPES];
+export const TYPE_HEADINGS = { 'Study Guide': 'Study Guides', Quiz: 'Quizzes', 'Practice Questions': 'Practice Questions', Summary: 'Summaries', Notes: 'Notes', 'Test Bank': 'Test Banks', Other: 'Other resources' };
 export const TRACK_LABELS = { CS: 'Computer Science', AI: 'Artificial Intelligence', Cybersecurity: 'Cybersecurity' };
