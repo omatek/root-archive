@@ -28,6 +28,7 @@ const MIME_TYPES = {
 const QUIZ_CANDIDATES = [
   ['/quizzes/template', resolve(repoRoot, 'docs/quiz-template.html'), '0000000'],
   ['/quizzes/ethical-hacking-midterm-simulator', resolve(repoRoot, 'work/quizzes/ethical-hacking-midterm-simulator.html'), '0403375'],
+  ['/quizzes/general-physics-1-midterm-quiz', resolve(repoRoot, 'work/quizzes/general-physics-1-midterm-quiz.html'), '0904101'],
 ];
 
 let server, browser, origin;
@@ -58,6 +59,107 @@ before(async () => {
   const oneMinHtml = templateHtml.replace('"durationMinutes": 15', '"durationMinutes": 1').replace('"warningSeconds": 180', '"warningSeconds": 30');
   await validateQuizHtml(Buffer.from(oneMinHtml, 'utf8'));
   preparedQuizzes.set('/quizzes/timer-test', Buffer.from(oneMinHtml, 'utf8'));
+
+  // Synthetic multi-mode instant practice quiz fixture (always runs in CI).
+  const syntheticMultiData = {
+    schemaVersion: 1,
+    meta: {
+      courseId: '0904101',
+      title: 'Synthetic Physics Multi-Mode Practice',
+      scope: 'Ch 1–4',
+      durationMinutes: 0,
+      defaultMode: 'quiz',
+      modeParam: 'mode',
+    },
+    modes: [
+      {
+        id: 'quiz',
+        label: 'Quiz',
+        badge: '2 Questions • 2 Topics',
+        title: 'Quiz: 2 sample questions',
+        description: 'Pick an answer for immediate feedback.',
+        interaction: 'instant',
+        topicFilter: true,
+        questions: [
+          {
+            id: 'Q1',
+            topic: 'Measurement',
+            marks: 1,
+            prompt: 'Which is an SI base unit?',
+            subparts: [{
+              id: 'syn_quiz_Q1',
+              type: 'mcq',
+              marks: 1,
+              options: [{ key: 'A', text: 'newton' }, { key: 'B', text: 'kilogram' }],
+              correct: 'B',
+              explanation: 'Kilogram is an SI base unit.',
+            }],
+          },
+          {
+            id: 'Q2',
+            topic: 'Vectors',
+            marks: 1,
+            prompt: 'What is î × ĵ?',
+            subparts: [{
+              id: 'syn_quiz_Q2',
+              type: 'mcq',
+              marks: 1,
+              options: [{ key: 'A', text: 'k̂' }, { key: 'B', text: '0' }],
+              correct: 'A',
+              explanation: 'Right-hand rule gives k̂.',
+            }],
+          },
+        ],
+      },
+      {
+        id: 'bank',
+        label: 'Test Bank',
+        badge: '2 Questions • 2 Topics',
+        title: 'Test Bank: 2 sample questions',
+        description: 'Topic-filterable bank with source labels.',
+        interaction: 'instant',
+        topicFilter: true,
+        questions: [
+          {
+            id: 'Q1',
+            topic: 'Kinematics',
+            source: 'Like past paper Q3',
+            marks: 1,
+            prompt: 'Slope of an x–t graph gives:',
+            subparts: [{
+              id: 'syn_bank_Q1',
+              type: 'mcq',
+              marks: 1,
+              options: [{ key: 'A', text: 'velocity' }, { key: 'B', text: 'acceleration' }],
+              correct: 'A',
+              explanation: 'dx/dt is velocity.',
+            }],
+          },
+          {
+            id: 'Q2',
+            topic: 'Circular motion',
+            source: 'Like class problem P.36',
+            marks: 1,
+            prompt: 'Centripetal acceleration points:',
+            subparts: [{
+              id: 'syn_bank_Q2',
+              type: 'mcq',
+              marks: 1,
+              options: [{ key: 'A', text: 'outward' }, { key: 'B', text: 'toward the centre' }],
+              correct: 'B',
+              explanation: 'Centripetal means centre-seeking.',
+            }],
+          },
+        ],
+      },
+    ],
+  };
+  const multiTemplate = rewriteCourseLinks(templateHtml, '0904101').replace(
+    /<script type="application\/json" id="quiz-data">[\s\S]*?<\/script>/,
+    `<script type="application/json" id="quiz-data">${JSON.stringify(syntheticMultiData).replace(/</g, '\\u003c')}</script>`
+  );
+  await validateQuizHtml(Buffer.from(multiTemplate, 'utf8'));
+  preparedQuizzes.set('/quizzes/multi-mode-synthetic', Buffer.from(multiTemplate, 'utf8'));
 
   server = createServer(async (req, res) => {
     const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
@@ -100,8 +202,8 @@ after(async () => {
   await new Promise(done => server?.close(done));
 });
 
-async function openQuiz(route = '/quizzes/template', { viewport = { width: 1440, height: 900 }, initScript = null, useClock = false } = {}) {
-  const context = await browser.newContext({ viewport, permissions: ['clipboard-read', 'clipboard-write'] });
+async function openQuiz(route = '/quizzes/template', { viewport = { width: 1440, height: 900 }, colorScheme = 'light', initScript = null, useClock = false } = {}) {
+  const context = await browser.newContext({ viewport, colorScheme, permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await context.newPage();
   const pageErrors = [];
   const consoleErrors = [];
@@ -154,8 +256,8 @@ test('quiz template loads under strict Worker CSP with Warm Ivory palette, dark 
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(consoleErrors, []);
     assert.equal(assetResponses.get('/styles.css?v=ux-2'), 200);
-    assert.equal(assetResponses.get('/quiz.css?v=quiz-1'), 200);
-    assert.equal(assetResponses.get('/quiz-engine.js?v=quiz-1'), 200);
+    assert.equal(assetResponses.get('/quiz.css?v=quiz-2'), 200);
+    assert.equal(assetResponses.get('/quiz-engine.js?v=quiz-2'), 200);
     assert.equal(assetResponses.get('/assets/brand/archive.svg'), 200);
 
     // Masthead wordmark matches shared archive chrome with zero duplicate #_ SVG inside header.
@@ -361,6 +463,142 @@ if (existsSync(resolve(repoRoot, 'work/quizzes/ethical-hacking-midterm-simulator
       assert.deepEqual(consoleErrors, []);
     } finally {
       await context.close();
+    }
+  });
+}
+
+test('multi-mode quiz supports mode toggle, URL deep-linking, topic filtering, independent resets, and light/dark accessibility', async () => {
+  for (const colorScheme of ['light', 'dark']) {
+    const { context, page, pageErrors, consoleErrors } = await openQuiz('/quizzes/multi-mode-synthetic', { colorScheme });
+    try {
+      assert.equal(await page.locator('#mode-switcher .quiz-mode-tab[aria-pressed="true"]').dataset?.modeId || await page.locator('#mode-switcher .quiz-mode-tab[aria-pressed="true"]').getAttribute('data-mode-id'), 'quiz');
+      assert.equal(await page.locator('.quiz-card').count(), 2);
+      assert.equal(await page.locator('#score-counter').textContent(), '0 / 0');
+      assert.equal(await page.locator('#answered-counter').textContent(), '0 / 2');
+
+      // Answer Q1 in Quiz mode -> instant feedback & live counters update.
+      await page.locator('#card-quiz-Q1 button.quiz-choice-btn[data-key="B"]').click();
+      assert.equal(await page.locator('#score-counter').textContent(), '1 / 1');
+      assert.equal(await page.locator('#answered-counter').textContent(), '1 / 2');
+      assert.match(await page.locator('#card-quiz-Q1 .quiz-feedback').innerText(), /Kilogram is an SI base unit\./);
+
+      // Filter Quiz by topic Vectors -> 1 card.
+      await page.locator('#topic-filters button[data-topic="Vectors"]').click();
+      assert.equal(await page.locator('.quiz-card').count(), 1);
+      await page.locator('#topic-filters button[data-topic="All"]').click();
+      assert.equal(await page.locator('.quiz-card').count(), 2);
+
+      // Switch to Test Bank -> URL updates via replaceState, independent empty state, source tags visible.
+      await page.locator('#mode-switcher button[data-mode-id="bank"]').click();
+      assert.equal(new URL(page.url()).searchParams.get('mode'), 'bank');
+      assert.equal(await page.locator('.quiz-card').count(), 2);
+      assert.equal(await page.locator('#score-counter').textContent(), '0 / 0');
+      assert.match(await page.locator('#card-bank-Q1 .quiz-source').textContent(), /Like past paper Q3/);
+
+      // Answer Q1 in Test Bank wrongly, then reset ONLY Test Bank -> Quiz mode keeps its answer!
+      await page.locator('#card-bank-Q1 button.quiz-choice-btn[data-key="B"]').click();
+      assert.equal(await page.locator('#score-counter').textContent(), '0 / 1');
+      await page.locator('#mode-reset-btn').click();
+      assert.equal(await page.locator('#score-counter').textContent(), '0 / 0');
+      await page.locator('#mode-switcher button[data-mode-id="quiz"]').click();
+      assert.equal(new URL(page.url()).searchParams.get('mode'), 'quiz');
+      assert.equal(await page.locator('#score-counter').textContent(), '1 / 1');
+
+      await assertAccessible(page);
+      for (const width of [1440, 900, 600, 375, 360]) {
+        await page.setViewportSize({ width, height: 800 });
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+        assert.equal(overflow, true, `Horizontal overflow at ${width}px (${colorScheme})`);
+      }
+
+      assert.deepEqual(pageErrors, []);
+      assert.deepEqual(consoleErrors, []);
+    } finally {
+      await context.close();
+    }
+  }
+
+  // Deep-link ?mode=bank opens directly in Test Bank mode.
+  const deep = await openQuiz('/quizzes/multi-mode-synthetic?mode=bank');
+  try {
+    assert.equal(await deep.page.locator('#mode-switcher .quiz-mode-tab[aria-pressed="true"]').getAttribute('data-mode-id'), 'bank');
+    assert.match(await deep.page.locator('#card-bank-Q1 .quiz-source').textContent(), /Like past paper Q3/);
+    assert.deepEqual(deep.pageErrors, []);
+    assert.deepEqual(deep.consoleErrors, []);
+  } finally {
+    await deep.context.close();
+  }
+});
+
+if (existsSync(resolve(repoRoot, 'work/quizzes/general-physics-1-midterm-quiz.html'))) {
+  test('Course 0904101 Physics Quiz (29 Q) + Test Bank (100 Q) modes, filters, scoring, deep-linking, and light/dark checks pass', async () => {
+    for (const colorScheme of ['light', 'dark']) {
+      const { context, page, pageErrors, consoleErrors } = await openQuiz('/quizzes/general-physics-1-midterm-quiz', { colorScheme });
+      try {
+        assert.equal(await page.locator('#mode-switcher .quiz-mode-tab[aria-pressed="true"]').getAttribute('data-mode-id'), 'quiz');
+        assert.equal(await page.locator('.quiz-card').count(), 29);
+        assert.deepEqual(
+          await page.locator('#topic-filters .quiz-topic-btn').allInnerTexts().then(xs => xs.map(t => t.replace(/\s+\d+$/, '').trim())),
+          ['All', 'Measurement', 'Vectors', 'Kinematics 1D', 'Kinematics 2D']
+        );
+
+        await page.locator('#topic-filters button[data-topic="Kinematics 2D"]').click();
+        assert.equal(await page.locator('.quiz-card').count(), 3);
+        await page.locator('#topic-filters button[data-topic="All"]').click();
+        assert.equal(await page.locator('.quiz-card').count(), 29);
+
+        await page.locator('#card-quiz-Q1 button.quiz-choice-btn[data-key="C"]').click();
+        assert.equal(await page.locator('#score-counter').textContent(), '1 / 1');
+        assert.equal(await page.locator('#answered-counter').textContent(), '1 / 29');
+        await assertAccessible(page);
+
+        // Switch to Test Bank (100 questions, no Random 20 mode).
+        await page.locator('#mode-switcher button[data-mode-id="bank"]').click();
+        assert.equal(new URL(page.url()).searchParams.get('mode'), 'bank');
+        assert.equal(await page.locator('.quiz-card').count(), 100);
+        assert.deepEqual(
+          await page.locator('#topic-filters .quiz-topic-btn').allInnerTexts().then(xs => xs.map(t => t.replace(/\s+\d+$/, '').trim())),
+          ['All', 'Measurement', 'Vectors', 'Kinematics', 'Circular motion']
+        );
+        assert.equal(await page.locator('.quiz-source').count(), 100);
+        assert.equal(await page.getByText(/Random 20/i).count(), 0);
+
+        await page.locator('#topic-filters button[data-topic="Circular motion"]').click();
+        assert.equal(await page.locator('.quiz-card').count(), 6);
+        await page.locator('#topic-filters button[data-topic="All"]').click();
+
+        await page.locator('#card-bank-Q1 button.quiz-choice-btn[data-key="C"]').click();
+        assert.equal(await page.locator('#score-counter').textContent(), '1 / 1');
+        assert.equal(await page.locator('#answered-counter').textContent(), '1 / 100');
+        await assertAccessible(page);
+
+        // Reset Test Bank only -> Quiz mode retains its 1 / 1 answer.
+        await page.locator('#mode-reset-btn').click();
+        assert.equal(await page.locator('#score-counter').textContent(), '0 / 0');
+        await page.locator('#mode-switcher button[data-mode-id="quiz"]').click();
+        assert.equal(await page.locator('#score-counter').textContent(), '1 / 1');
+
+        for (const width of [1440, 900, 600, 375, 360]) {
+          await page.setViewportSize({ width, height: 800 });
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+          assert.equal(overflow, true, `Physics quiz overflow at ${width}px (${colorScheme})`);
+        }
+
+        assert.deepEqual(pageErrors, []);
+        assert.deepEqual(consoleErrors, []);
+      } finally {
+        await context.close();
+      }
+    }
+
+    const bankDeep = await openQuiz('/quizzes/general-physics-1-midterm-quiz?mode=bank');
+    try {
+      assert.equal(await bankDeep.page.locator('#mode-switcher .quiz-mode-tab[aria-pressed="true"]').getAttribute('data-mode-id'), 'bank');
+      assert.equal(await bankDeep.page.locator('.quiz-card').count(), 100);
+      assert.deepEqual(bankDeep.pageErrors, []);
+      assert.deepEqual(bankDeep.consoleErrors, []);
+    } finally {
+      await bankDeep.context.close();
     }
   });
 }

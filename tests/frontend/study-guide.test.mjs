@@ -2,6 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve, extname, sep } from 'node:path';
 import { chromium } from 'playwright';
@@ -9,11 +10,16 @@ import { validateStudyGuideHtml } from '../../shared/study-guide.mjs';
 
 const siteRoot = resolve(fileURLToPath(new URL('../../site/', import.meta.url)));
 const repoRoot = resolve(fileURLToPath(new URL('../../', import.meta.url)));
+const axeSource = await readFile(new URL('../../node_modules/axe-core/axe.min.js', import.meta.url), 'utf8');
 
 const GUIDE_ROUTES = new Map([
   ['/guides/data-security-analytics-midterm', resolve(repoRoot, 'docs/study-guide-example.html')],
   ['/guides/template', resolve(repoRoot, 'docs/study-guide-template.html')],
 ]);
+const PHYSICS_GUIDE_PATH = resolve(repoRoot, 'work/guides/general-physics-1-midterm-study-guide.html');
+if (existsSync(PHYSICS_GUIDE_PATH)) {
+  GUIDE_ROUTES.set('/guides/general-physics-1-midterm-study-guide', PHYSICS_GUIDE_PATH);
+}
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -79,8 +85,8 @@ after(async () => {
   await new Promise(done => server?.close(done));
 });
 
-async function openGuide(route = '/guides/data-security-analytics-midterm', viewport = { width: 1440, height: 900 }) {
-  const context = await browser.newContext({ viewport });
+async function openGuide(route = '/guides/data-security-analytics-midterm', viewport = { width: 1440, height: 900 }, { colorScheme = 'light' } = {}) {
+  const context = await browser.newContext({ viewport, colorScheme });
   const page = await context.newPage();
   const pageErrors = [];
   const cspViolations = [];
@@ -114,7 +120,7 @@ test('migrated study guide loads shared assets under Worker CSP with zero violat
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(cspViolations, []);
     assert.equal(assetResponses.get('/styles.css?v=ux-2'), 200);
-    assert.equal(assetResponses.get('/guide.css?v=guide-1'), 200);
+    assert.equal(assetResponses.get('/guide.css?v=guide-2'), 200);
     assert.equal(assetResponses.get('/assets/brand/archive.svg'), 200);
 
     // Masthead light CTA keeps dark ink text and no underline on hover.
@@ -289,3 +295,69 @@ test('print media and PDF export expand all recall answers, hide chrome, and val
     await tpl.context.close();
   }
 });
+
+if (existsSync(PHYSICS_GUIDE_PATH)) {
+  test('Physics study guide renders all 7 sections, both SVGs, 27 recall cards, and passes WCAG checks in light and dark mode', async () => {
+    for (const colorScheme of ['light', 'dark']) {
+      const { context, page, pageErrors, cspViolations, assetResponses } = await openGuide(
+        '/guides/general-physics-1-midterm-study-guide',
+        { width: 1440, height: 900 },
+        { colorScheme }
+      );
+      try {
+        assert.deepEqual(pageErrors, []);
+        assert.deepEqual(cspViolations, []);
+        assert.equal(assetResponses.get('/styles.css?v=ux-2'), 200);
+        assert.equal(assetResponses.get('/guide.css?v=guide-2'), 200);
+
+        for (const id of ['focus', 'measurement', 'vectors', 'kin1', 'kin2', 'exam', 'formulas']) {
+          assert.equal(await page.locator(`section#${id}`).count(), 1, `Missing section #${id}`);
+        }
+        assert.equal(await page.locator('#quiz').count(), 0);
+        assert.equal(await page.locator('a.guide-chip', { hasText: 'Take the quiz' }).getAttribute('href'), '/quizzes/general-physics-1-midterm-quiz');
+        assert.equal(await page.locator('details.recall-card').count(), 27);
+
+        // Both content SVGs have positive rendered bounding boxes.
+        const svgBoxes = await page.locator('.editorial-cover svg, #exam svg').evaluateAll(els =>
+          els.map(el => {
+            const r = el.getBoundingClientRect();
+            return { width: r.width, height: r.height };
+          })
+        );
+        assert.equal(svgBoxes.length, 2);
+        for (const box of svgBoxes) {
+          assert.ok(box.width > 100 && box.height > 80, `Unexpected SVG box: ${JSON.stringify(box)}`);
+        }
+
+        // Toggle all 27 solutions & check print expansion.
+        await page.locator('#toggleAllDetails').click();
+        assert.equal(await page.locator('details.recall-card[open]').count(), 27);
+        await page.locator('#toggleAllDetails').click();
+        assert.equal(await page.locator('details.recall-card[open]').count(), 0);
+        await page.emulateMedia({ media: 'print' });
+        await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+        assert.equal(await page.locator('details.recall-card[open]').count(), 27);
+        await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+        await page.emulateMedia({ media: null });
+
+        await page.evaluate(axeSource);
+        const report = await page.evaluate(() => window.axe.run(document, {
+          runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] },
+        }));
+        assert.deepEqual(
+          report.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })),
+          [],
+          `Expected zero axe violations in ${colorScheme} mode`
+        );
+
+        for (const width of [1440, 900, 600, 375, 360]) {
+          await page.setViewportSize({ width, height: 900 });
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+          assert.equal(overflow, true, `Horizontal overflow at ${width}px (${colorScheme})`);
+        }
+      } finally {
+        await context.close();
+      }
+    }
+  });
+}

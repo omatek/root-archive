@@ -11,7 +11,7 @@ All interactive study guides served on `/guides/:slug` share the site's authorit
    <link rel="preload" href="/assets/fonts/barlow-semi-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
    <link rel="preload" href="/assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
    <link rel="stylesheet" href="/styles.css?v=ux-2">
-   <link rel="stylesheet" href="/guide.css?v=guide-1">
+   <link rel="stylesheet" href="/guide.css?v=guide-2">
    ```
 3. Add `class="guide-page"` on `<body>`. All rules in `/guide.css` are scoped under `body.guide-page` so `site/index.html` and policy pages remain completely unaffected.
 4. Use the shared `<header class="masthead">` with all three controls (`Course page`, `About root`, and `Export PDF`) and the shared `<footer class="site-footer">` with `/assets/brand/archive.svg` and root-relative policy links.

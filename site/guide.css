@@ -1,7 +1,7 @@
 /*
  * Companion stylesheet for root/archive interactive Study Guides.
  * Public additive-only contract paired with /styles.css (?v=ux-2).
- * Cache-busting version: ?v=guide-1
+ * Cache-busting version: ?v=guide-2
  *
  * Future updates MUST remain backward-compatible with already-published R2 HTML
  * guides. When making additive changes, bump the ?v=guide-N query token in
@@ -619,8 +619,178 @@ body.guide-page .module-section.hidden-by-search {
   display: none;
 }
 
+/* Editorial navigation chips, checklists, traps & responsive SVG figures */
+body.guide-page .guide-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+body.guide-page .guide-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 12px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+body.guide-page .guide-chip:hover {
+  background: var(--tint);
+  border-color: var(--oxide);
+  color: var(--ink);
+}
+body.guide-page .guide-chip-accent {
+  background: var(--oxide);
+  border-color: var(--oxide);
+  color: var(--paper);
+}
+body.guide-page .guide-chip-accent:hover {
+  background: #7d271c;
+  border-color: #7d271c;
+  color: var(--paper);
+}
+
+body.guide-page .section-lead {
+  color: var(--muted);
+  max-width: 70ch;
+}
+
+body.guide-page .grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 16px 0 22px;
+}
+
+body.guide-page .checklist {
+  list-style: none;
+  padding-left: 0;
+}
+body.guide-page .checklist li {
+  position: relative;
+  padding-left: 24px;
+}
+body.guide-page .checklist li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--oxide);
+  border-radius: 2px;
+}
+
+body.guide-page .given-box {
+  font-family: var(--mono);
+  font-size: 14.5px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--ink);
+  border-radius: 2px;
+  padding: 12px 16px;
+  margin: 10px 0 18px;
+  overflow-x: auto;
+}
+
+body.guide-page .trap-box {
+  background: var(--tint);
+  border: 1px solid #d7a699;
+  border-left: 3px solid var(--oxide);
+  border-radius: 2px;
+  padding: 16px 20px;
+  margin: 20px 0 24px;
+  color: var(--ink);
+}
+body.guide-page .trap-box strong {
+  color: var(--oxide);
+}
+
+body.guide-page .problem-num {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  margin-right: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 2px;
+  vertical-align: baseline;
+}
+
+body.guide-page .ans-value {
+  color: #2f5a38;
+  font-weight: 700;
+}
+
+body.guide-page .formula-code {
+  display: block;
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.7;
+  background: var(--canvas);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  padding: 10px 12px;
+  overflow-x: auto;
+}
+
+body.guide-page .info-card details.recall-card {
+  margin-top: 12px;
+  margin-bottom: 0;
+}
+body.guide-page .info-card h3:first-child {
+  margin-top: 0;
+}
+body.guide-page .info-card h3:not(:first-child) {
+  margin-top: 20px;
+}
+body.guide-page .info-card .table-wrap {
+  margin: 12px 0 14px;
+}
+body.guide-page .info-card code,
+body.guide-page .worked-box code,
+body.guide-page .table-wrap code {
+  background: var(--canvas);
+}
+body.guide-page .worked-box > p:last-child {
+  margin-bottom: 0;
+}
+body.guide-page .grid-2 > .worked-box {
+  margin: 0;
+}
+body.guide-page .module-section > .info-card {
+  margin: 16px 0 22px;
+}
+
+body.guide-page .svg-fit {
+  display: block;
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  margin: 0 auto;
+}
+
+body.guide-page .svg-fit-compact {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  height: auto;
+  margin: 10px auto 0;
+}
+
 /* Responsive layout */
 @media (max-width: 900px) {
+  body.guide-page .grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   body.guide-page .toc-toggle {
     display: inline-flex;
   }
@@ -654,6 +824,7 @@ body.guide-page .module-section.hidden-by-search {
 
 @media (max-width: 600px) {
   body.guide-page .grid-2,
+  body.guide-page .grid-3,
   body.guide-page .grid-4 {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -723,6 +894,7 @@ body.guide-page .module-section.hidden-by-search {
   body.guide-page .toc-toggle,
   body.guide-page .sidebar,
   body.guide-page .back-link,
+  body.guide-page .guide-chips,
   body.guide-page .site-footer {
     display: none !important;
   }
@@ -774,6 +946,8 @@ body.guide-page .module-section.hidden-by-search {
   body.guide-page .svg-card,
   body.guide-page .formula-card,
   body.guide-page .worked-box,
+  body.guide-page .trap-box,
+  body.guide-page .given-box,
   body.guide-page .table-wrap,
   body.guide-page .code-step,
   body.guide-page .supplement-panel,
@@ -782,6 +956,9 @@ body.guide-page .module-section.hidden-by-search {
   body.guide-page tr {
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+  body.guide-page .grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   body.guide-page thead {
     display: table-header-group;

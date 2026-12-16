@@ -8,6 +8,7 @@ export const MAX_PATTERN_LENGTH = 300;
 
 const COURSE_ID_REGEX = /^\d{6,7}$/;
 const IDENTIFIER_REGEX = /^[A-Za-z0-9_-]{1,40}$/;
+const MODE_PARAM_REGEX = /^[a-z][a-z0-9_-]{0,23}$/i;
 const OPTION_KEY_REGEX = /^[A-Za-z0-9_-]{1,16}$/;
 const ENGINE_SRC_REGEX = /^\/quiz-engine\.js(?:\?v=quiz-\d+)?$/;
 const META_CONTROL_REGEX = /[\x00-\x1f\x7f-\x9f<>\u202a-\u202e\u2066-\u2069]/u;
@@ -201,6 +202,64 @@ export function evaluateCommandValidation(rawValue, validation) {
   return true;
 }
 
+/** @param {unknown} sp @param {string} qId @param {number} si @param {Set<string>} subpartIds @param {{allowCommand?: boolean, requireWinningAndCitation?: boolean}} [opts] */
+function validateSubpart(sp, qId, si, subpartIds, {allowCommand = true, requireWinningAndCitation = true} = {}) {
+  if (!isPlainObject(sp)) throw new Error(`Quiz question ${qId} subpart[${si}] must be an object.`);
+  if (typeof sp.id !== 'string' || !IDENTIFIER_REGEX.test(sp.id) || subpartIds.has(sp.id)) {
+    throw new Error(`Quiz subpart[${si}] in ${qId} has an invalid or duplicate id.`);
+  }
+  subpartIds.add(sp.id);
+  if (sp.label !== undefined) {
+    requireContentText(sp.label, `subpart ${sp.id} label`, 1, 20);
+  }
+  if (sp.type !== 'mcq' && (!allowCommand || sp.type !== 'command')) {
+    throw new Error(`Quiz subpart ${sp.id} has unsupported type.`);
+  }
+  if (!Number.isSafeInteger(sp.marks) || sp.marks < 1 || sp.marks > 100) {
+    throw new Error(`Quiz subpart ${sp.id} marks must be an integer between 1 and 100.`);
+  }
+  if (sp.prompt !== undefined) {
+    requireContentText(sp.prompt, `subpart ${sp.id} prompt`, 1, 4000, {multiline: true});
+  }
+  if (requireWinningAndCitation || sp.winningText !== undefined) {
+    requireContentText(sp.winningText, `subpart ${sp.id} winningText`, 1, 1000, {multiline: true});
+  }
+  if (requireWinningAndCitation || sp.citation !== undefined) {
+    requireContentText(sp.citation, `subpart ${sp.id} citation`, 1, 200);
+  }
+  requireContentText(sp.explanation, `subpart ${sp.id} explanation`, 1, 2000, {multiline: true});
+
+  if (sp.type === 'mcq') {
+    if (sp.validation !== undefined) {
+      throw new Error(`Quiz MCQ subpart ${sp.id} cannot define command validation.`);
+    }
+    if (!Array.isArray(sp.options) || sp.options.length < 2 || sp.options.length > 8) {
+      throw new Error(`Quiz MCQ subpart ${sp.id} must have 2–8 options.`);
+    }
+    const optionKeys = new Set();
+    for (let oi = 0; oi < sp.options.length; oi++) {
+      const opt = sp.options[oi];
+      if (!isPlainObject(opt) || typeof opt.key !== 'string' || !OPTION_KEY_REGEX.test(opt.key) || optionKeys.has(opt.key)) {
+        throw new Error(`Quiz MCQ subpart ${sp.id} option[${oi}] has an invalid or duplicate key.`);
+      }
+      optionKeys.add(opt.key);
+      requireContentText(opt.text, `subpart ${sp.id} option ${opt.key}`, 1, 1000);
+    }
+    if (typeof sp.correct !== 'string' || !optionKeys.has(sp.correct)) {
+      throw new Error(`Quiz MCQ subpart ${sp.id} correct key does not match any option.`);
+    }
+  } else {
+    if (sp.options !== undefined || sp.correct !== undefined) {
+      throw new Error(`Quiz command subpart ${sp.id} cannot define MCQ options or correct key.`);
+    }
+    if (sp.placeholder !== undefined) {
+      requireContentText(sp.placeholder, `subpart ${sp.id} placeholder`, 0, 200);
+    }
+    validateCommandValidation(sp.validation, `subpart ${sp.id}`);
+  }
+  return sp.marks;
+}
+
 /** @param {unknown} data */
 export function validateQuizData(data) {
   if (!isPlainObject(data)) {
@@ -229,6 +288,16 @@ export function validateQuizData(data) {
   }
   if (meta.description !== undefined) {
     requireMetaText(meta.description, 'meta.description', 1, 500);
+  }
+  if (meta.defaultMode !== undefined) {
+    if (typeof meta.defaultMode !== 'string' || !IDENTIFIER_REGEX.test(meta.defaultMode)) {
+      throw new Error('Quiz meta.defaultMode is invalid.');
+    }
+  }
+  if (meta.modeParam !== undefined) {
+    if (typeof meta.modeParam !== 'string' || !MODE_PARAM_REGEX.test(meta.modeParam)) {
+      throw new Error('Quiz meta.modeParam is invalid.');
+    }
   }
   if (!Number.isSafeInteger(meta.durationMinutes) || meta.durationMinutes < 0 || meta.durationMinutes > 360) {
     throw new Error('Quiz meta.durationMinutes must be an integer between 0 and 360.');
@@ -270,6 +339,86 @@ export function validateQuizData(data) {
     }
   }
 
+  const subpartIds = new Set();
+  let itemCount = 0;
+  let totalMarks = 0;
+
+  if (data.modes !== undefined) {
+    if (data.sections !== undefined || data.questions !== undefined) {
+      throw new Error('Multi-mode quiz cannot define top-level sections or questions.');
+    }
+    if (!Array.isArray(data.modes) || data.modes.length < 2 || data.modes.length > 6) {
+      throw new Error('Quiz modes must contain 2–6 mode entries.');
+    }
+    const modeIds = new Set();
+    for (let mi = 0; mi < data.modes.length; mi++) {
+      const mode = data.modes[mi];
+      if (!isPlainObject(mode)) throw new Error(`Quiz mode[${mi}] must be an object.`);
+      if (typeof mode.id !== 'string' || !IDENTIFIER_REGEX.test(mode.id) || modeIds.has(mode.id)) {
+        throw new Error(`Quiz mode[${mi}] has an invalid or duplicate id.`);
+      }
+      modeIds.add(mode.id);
+      requireMetaText(mode.label, `modes[${mi}].label`, 1, 60);
+      if (mode.badge !== undefined) requireContentText(mode.badge, `modes[${mi}].badge`, 1, 60);
+      if (mode.title !== undefined) requireContentText(mode.title, `modes[${mi}].title`, 1, 160);
+      if (mode.description !== undefined) requireContentText(mode.description, `modes[${mi}].description`, 1, 500);
+      const interaction = mode.interaction ?? 'instant';
+      if (interaction !== 'instant') {
+        throw new Error(`Quiz mode ${mode.id} has unsupported interaction (${interaction}).`);
+      }
+      if (mode.topicFilter !== undefined && typeof mode.topicFilter !== 'boolean') {
+        throw new Error(`Quiz mode ${mode.id} topicFilter must be a boolean.`);
+      }
+      if (!Array.isArray(mode.questions) || mode.questions.length < 1 || mode.questions.length > 200) {
+        throw new Error(`Quiz mode ${mode.id} questions must contain 1–200 items.`);
+      }
+      const modeQuestionIds = new Set();
+      for (let qi = 0; qi < mode.questions.length; qi++) {
+        const q = mode.questions[qi];
+        if (!isPlainObject(q)) throw new Error(`Quiz mode ${mode.id} question[${qi}] must be an object.`);
+        if (typeof q.id !== 'string' || !IDENTIFIER_REGEX.test(q.id) || modeQuestionIds.has(q.id)) {
+          throw new Error(`Quiz mode ${mode.id} question[${qi}] has an invalid or duplicate id.`);
+        }
+        modeQuestionIds.add(q.id);
+        requireContentText(q.topic, `mode ${mode.id} question ${q.id} topic`, 1, 160);
+        if (q.source !== undefined) {
+          requireContentText(q.source, `mode ${mode.id} question ${q.id} source`, 1, 160);
+        }
+        if (!Number.isSafeInteger(q.marks) || q.marks < 1 || q.marks > 100) {
+          throw new Error(`Quiz mode ${mode.id} question ${q.id} marks must be an integer between 1 and 100.`);
+        }
+        requireContentText(q.prompt, `mode ${mode.id} question ${q.id} prompt`, 1, 4000, {multiline: true});
+        if (!Array.isArray(q.subparts) || q.subparts.length !== 1) {
+          throw new Error(`Quiz mode ${mode.id} question ${q.id} must have exactly 1 subpart.`);
+        }
+        const spMarks = validateSubpart(q.subparts[0], `${mode.id}:${q.id}`, 0, subpartIds, {
+          allowCommand: false,
+          requireWinningAndCitation: false,
+        });
+        if (spMarks !== q.marks) {
+          throw new Error(`Quiz mode ${mode.id} question ${q.id} marks (${q.marks}) must equal its subpart marks (${spMarks}).`);
+        }
+        itemCount++;
+        totalMarks += spMarks;
+      }
+    }
+    if (meta.defaultMode !== undefined && !modeIds.has(meta.defaultMode)) {
+      throw new Error('Quiz meta.defaultMode does not match any defined mode.');
+    }
+    if (itemCount < 1 || itemCount > 500 || totalMarks < 1 || totalMarks > 1000) {
+      throw new Error('Multi-mode quiz totals exceed supported bounds (500 items / 1000 marks).');
+    }
+    return {
+      itemCount,
+      totalMarks,
+      durationMinutes: meta.durationMinutes,
+    };
+  }
+
+  if (meta.defaultMode !== undefined) {
+    throw new Error('Quiz meta.defaultMode requires modes.');
+  }
+
   if (!Array.isArray(data.sections) || data.sections.length < 1 || data.sections.length > 10) {
     throw new Error('Quiz sections must contain 1–10 items.');
   }
@@ -291,9 +440,6 @@ export function validateQuizData(data) {
     throw new Error('Quiz questions must contain 1–100 items.');
   }
   const questionIds = new Set();
-  const subpartIds = new Set();
-  let itemCount = 0;
-  let totalMarks = 0;
 
   for (let qi = 0; qi < data.questions.length; qi++) {
     const q = data.questions[qi];
@@ -306,6 +452,9 @@ export function validateQuizData(data) {
       throw new Error(`Quiz question ${q.id} references unknown section.`);
     }
     requireContentText(q.topic, `question ${q.id} topic`, 1, 160);
+    if (q.source !== undefined) {
+      requireContentText(q.source, `question ${q.id} source`, 1, 160);
+    }
     if (!Number.isSafeInteger(q.marks) || q.marks < 1 || q.marks > 100) {
       throw new Error(`Quiz question ${q.id} marks must be an integer between 1 and 100.`);
     }
@@ -319,60 +468,10 @@ export function validateQuizData(data) {
 
     let subpartMarksSum = 0;
     for (let si = 0; si < q.subparts.length; si++) {
-      const sp = q.subparts[si];
-      if (!isPlainObject(sp)) throw new Error(`Quiz question ${q.id} subpart[${si}] must be an object.`);
-      if (typeof sp.id !== 'string' || !IDENTIFIER_REGEX.test(sp.id) || subpartIds.has(sp.id)) {
-        throw new Error(`Quiz subpart[${si}] in ${q.id} has an invalid or duplicate id.`);
-      }
-      subpartIds.add(sp.id);
-      if (sp.label !== undefined) {
-        requireContentText(sp.label, `subpart ${sp.id} label`, 1, 20);
-      }
-      if (sp.type !== 'mcq' && sp.type !== 'command') {
-        throw new Error(`Quiz subpart ${sp.id} has unsupported type.`);
-      }
-      if (!Number.isSafeInteger(sp.marks) || sp.marks < 1 || sp.marks > 100) {
-        throw new Error(`Quiz subpart ${sp.id} marks must be an integer between 1 and 100.`);
-      }
-      if (sp.prompt !== undefined) {
-        requireContentText(sp.prompt, `subpart ${sp.id} prompt`, 1, 4000, {multiline: true});
-      }
-      requireContentText(sp.winningText, `subpart ${sp.id} winningText`, 1, 1000, {multiline: true});
-      requireContentText(sp.citation, `subpart ${sp.id} citation`, 1, 200);
-      requireContentText(sp.explanation, `subpart ${sp.id} explanation`, 1, 2000, {multiline: true});
-
-      if (sp.type === 'mcq') {
-        if (sp.validation !== undefined) {
-          throw new Error(`Quiz MCQ subpart ${sp.id} cannot define command validation.`);
-        }
-        if (!Array.isArray(sp.options) || sp.options.length < 2 || sp.options.length > 8) {
-          throw new Error(`Quiz MCQ subpart ${sp.id} must have 2–8 options.`);
-        }
-        const optionKeys = new Set();
-        for (let oi = 0; oi < sp.options.length; oi++) {
-          const opt = sp.options[oi];
-          if (!isPlainObject(opt) || typeof opt.key !== 'string' || !OPTION_KEY_REGEX.test(opt.key) || optionKeys.has(opt.key)) {
-            throw new Error(`Quiz MCQ subpart ${sp.id} option[${oi}] has an invalid or duplicate key.`);
-          }
-          optionKeys.add(opt.key);
-          requireContentText(opt.text, `subpart ${sp.id} option ${opt.key}`, 1, 1000);
-        }
-        if (typeof sp.correct !== 'string' || !optionKeys.has(sp.correct)) {
-          throw new Error(`Quiz MCQ subpart ${sp.id} correct key does not match any option.`);
-        }
-      } else {
-        if (sp.options !== undefined || sp.correct !== undefined) {
-          throw new Error(`Quiz command subpart ${sp.id} cannot define MCQ options or correct key.`);
-        }
-        if (sp.placeholder !== undefined) {
-          requireContentText(sp.placeholder, `subpart ${sp.id} placeholder`, 0, 200);
-        }
-        validateCommandValidation(sp.validation, `subpart ${sp.id}`);
-      }
-
-      subpartMarksSum += sp.marks;
+      const spMarks = validateSubpart(q.subparts[si], q.id, si, subpartIds);
+      subpartMarksSum += spMarks;
       itemCount++;
-      totalMarks += sp.marks;
+      totalMarks += spMarks;
     }
 
     if (subpartMarksSum !== q.marks) {

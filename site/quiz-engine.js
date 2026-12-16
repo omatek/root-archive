@@ -86,6 +86,507 @@
     return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
+  function buildCoverSection(meta) {
+    const coverSection = el('section', 'editorial-cover');
+    coverSection.setAttribute('aria-label', 'Quiz overview');
+    const coverSplit = el('div', 'cover-split');
+    const coverPrimary = el('div', 'cover-primary');
+    const eyebrowParts = [meta.courseId, 'Interactive quiz'];
+    if (meta.scopeLabel || meta.scope) eyebrowParts.push(meta.scopeLabel || meta.scope);
+    coverPrimary.append(
+      el('p', 'eyebrow', eyebrowParts.join(' · ')),
+      el('h1', '', meta.title)
+    );
+    if (meta.subtitle) coverPrimary.append(el('p', 'cover-subtitle', meta.subtitle));
+    if (meta.description) coverPrimary.append(el('p', 'cover-desc', meta.description));
+
+    const pubNote = el('aside', 'publisher-note');
+    pubNote.append(
+      el('strong', '', 'Open to everyone.'),
+      document.createTextNode('Built by students, for the next student.')
+    );
+    coverSplit.append(coverPrimary, pubNote);
+    coverSection.append(coverSplit);
+    return coverSection;
+  }
+
+  function createToastController() {
+    const toastEl = el('div', 'quiz-toast');
+    toastEl.id = 'toast';
+    toastEl.hidden = true;
+    toastEl.setAttribute('role', 'status');
+    toastEl.setAttribute('aria-live', 'polite');
+    let toastTimeout = 0;
+
+    function showToast(msg) {
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastEl.textContent = msg;
+      toastEl.hidden = false;
+      toastTimeout = setTimeout(function () {
+        toastEl.hidden = true;
+        toastTimeout = 0;
+      }, 3500);
+    }
+
+    return { toastEl: toastEl, showToast: showToast };
+  }
+
+  function initMultiMode(data, appRoot, controlBar) {
+    const meta = data.meta;
+    const modeParam = typeof meta.modeParam === 'string' && meta.modeParam ? meta.modeParam : 'mode';
+    const modes = data.modes;
+    const stateByMode = new Map();
+
+    modes.forEach(function (mode) {
+      const topics = ['All'];
+      const topicCounts = new Map([['All', mode.questions.length]]);
+      mode.questions.forEach(function (q) {
+        if (!topicCounts.has(q.topic)) {
+          topics.push(q.topic);
+          topicCounts.set(q.topic, 1);
+        } else {
+          topicCounts.set(q.topic, topicCounts.get(q.topic) + 1);
+        }
+      });
+      stateByMode.set(mode.id, {
+        mode: mode,
+        topics: topics,
+        topicCounts: topicCounts,
+        answers: Object.create(null),
+        topic: 'All',
+      });
+    });
+
+    function resolveInitialModeId() {
+      try {
+        const paramValue = new URLSearchParams(window.location.search).get(modeParam);
+        if (paramValue && stateByMode.has(paramValue)) return paramValue;
+      } catch {
+        // Ignore URL parsing issues
+      }
+      if (meta.defaultMode && stateByMode.has(meta.defaultMode)) return meta.defaultMode;
+      return modes[0].id;
+    }
+
+    let activeModeId = resolveInitialModeId();
+
+    function syncUrlMode(modeId) {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set(modeParam, modeId);
+        history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+      } catch {
+        // Ignore history restrictions
+      }
+    }
+
+    // 1. Sticky Control Sub-Bar
+    let activeModeStatusEl = null;
+    let scoreCounterEl = null;
+    let answeredCounterEl = null;
+    let progressEl = null;
+    let modeResetBtn = null;
+
+    if (controlBar) {
+      const inner = el('div', 'shell quiz-control-inner');
+      const metaWrap = el('div', 'quiz-control-meta');
+      metaWrap.append(el('span', 'quiz-control-course', meta.courseId));
+      activeModeStatusEl = el('span', 'quiz-control-status', '');
+      activeModeStatusEl.id = 'active-mode-status';
+      metaWrap.append(activeModeStatusEl);
+
+      const actionsWrap = el('div', 'quiz-control-actions');
+      const statPill = el('div', 'quiz-stat-pill');
+      scoreCounterEl = el('span', 'quiz-stat-value', '0 / 0');
+      scoreCounterEl.id = 'score-counter';
+      const sep = el('span', 'quiz-stat-sep', '|');
+      sep.setAttribute('aria-hidden', 'true');
+      answeredCounterEl = el('span', 'quiz-stat-value', '0 / 0');
+      answeredCounterEl.id = 'answered-counter';
+      statPill.append(
+        scoreCounterEl,
+        el('span', 'quiz-stat-label', 'correct'),
+        sep,
+        el('span', 'quiz-stat-label', 'Answered:'),
+        answeredCounterEl
+      );
+
+      modeResetBtn = el('button', 'button button-secondary quiz-timer-btn', 'Reset');
+      modeResetBtn.type = 'button';
+      modeResetBtn.id = 'mode-reset-btn';
+
+      actionsWrap.append(statPill, modeResetBtn);
+      inner.append(metaWrap, actionsWrap);
+
+      progressEl = el('progress', 'quiz-progress');
+      progressEl.id = 'quiz-progress';
+      progressEl.max = 1;
+      progressEl.value = 0;
+      progressEl.setAttribute('aria-label', 'Answered items progress');
+
+      controlBar.replaceChildren(inner, progressEl);
+    }
+
+    // 2. Cover, Mode Switcher, Mode Intro Banner, Topic Filters, Results, Cards, Toast
+    const coverSection = buildCoverSection(meta);
+
+    const modeBar = el('section', 'quiz-mode-bar');
+    modeBar.setAttribute('aria-label', 'Mode selector');
+    const modeSwitcher = el('div', 'quiz-mode-switcher');
+    modeSwitcher.id = 'mode-switcher';
+    modeSwitcher.setAttribute('role', 'group');
+    modeSwitcher.setAttribute('aria-label', 'Practice mode');
+
+    modes.forEach(function (mode) {
+      const btn = el('button', 'quiz-mode-tab');
+      btn.type = 'button';
+      btn.dataset.modeId = mode.id;
+      btn.setAttribute('aria-pressed', mode.id === activeModeId ? 'true' : 'false');
+      btn.append(
+        document.createTextNode(mode.label + ' '),
+        el('span', 'quiz-mode-count', String(mode.questions.length))
+      );
+      modeSwitcher.append(btn);
+    });
+    modeBar.append(modeSwitcher);
+
+    const bannerSection = el('section', 'quiz-blueprint');
+    bannerSection.id = 'instructions-banner';
+    const bannerCopy = el('div', 'quiz-blueprint-copy');
+    const bannerTitle = el('h2', 'quiz-blueprint-kicker', '');
+    bannerTitle.id = 'mode-banner-title';
+    const bannerDesc = el('p', 'quiz-blueprint-text', '');
+    bannerDesc.id = 'mode-banner-desc';
+    bannerCopy.append(bannerTitle, bannerDesc);
+    const modeBadgePill = el('div', 'quiz-mode-pill');
+    modeBadgePill.id = 'quiz-mode-pill';
+    const modeDot = el('span', 'quiz-mode-dot');
+    modeDot.setAttribute('aria-hidden', 'true');
+    const modeBadgeText = el('span', '', '');
+    modeBadgePill.append(modeDot, modeBadgeText);
+    bannerSection.append(bannerCopy, modeBadgePill);
+
+    const topicFiltersEl = el('div', 'quiz-topic-filters');
+    topicFiltersEl.id = 'topic-filters';
+    topicFiltersEl.setAttribute('role', 'group');
+    topicFiltersEl.setAttribute('aria-label', 'Filter questions by topic');
+
+    const resultsPanel = el('section', 'quiz-results');
+    resultsPanel.id = 'results-panel';
+    resultsPanel.hidden = true;
+    resultsPanel.setAttribute('aria-labelledby', 'quiz-results-heading');
+    const resultsHeader = el('div', 'quiz-results-header');
+    const resultsTitleWrap = el('div');
+    const resultsKicker = el('span', 'quiz-results-kicker', 'Practice Summary');
+    const resultsHeading = el('h2', '', '');
+    resultsHeading.id = 'quiz-results-heading';
+    resultsHeading.tabIndex = -1;
+    resultsTitleWrap.append(resultsKicker, resultsHeading);
+    const resultsActions = el('div', 'quiz-results-actions');
+    const resultsResetBtn = el('button', 'button button-secondary', 'Reset');
+    resultsResetBtn.type = 'button';
+    resultsResetBtn.id = 'results-reset-btn';
+    resultsActions.append(resultsResetBtn);
+    resultsHeader.append(resultsTitleWrap, resultsActions);
+
+    const resultsBody = el('div', 'quiz-results-body');
+    const scoreGrid = el('div', 'quiz-score-grid');
+    scoreGrid.id = 'quiz-score-grid';
+    const topicBreakdownEl = el('div', 'quiz-topic-breakdown');
+    topicBreakdownEl.id = 'topic-breakdown';
+    resultsBody.append(scoreGrid, topicBreakdownEl);
+    resultsPanel.append(resultsHeader, resultsBody);
+
+    const sectionsRoot = el('div', 'quiz-sections');
+    sectionsRoot.id = 'quiz-sections-root';
+
+    const toast = createToastController();
+
+    appRoot.replaceChildren(
+      coverSection,
+      modeBar,
+      bannerSection,
+      topicFiltersEl,
+      resultsPanel,
+      sectionsRoot,
+      toast.toastEl
+    );
+
+    function getActiveState() {
+      return stateByMode.get(activeModeId);
+    }
+
+    function getVisibleQuestions(state) {
+      if (state.topic === 'All') return state.mode.questions;
+      return state.mode.questions.filter(function (q) { return q.topic === state.topic; });
+    }
+
+    function buildFeedbackElement(sp, pickedKey) {
+      const isCorrect = pickedKey === sp.correct;
+      const fb = el('div', 'quiz-feedback ' + (isCorrect ? 'is-correct' : 'is-incorrect'));
+      fb.id = 'feedback_' + sp.id;
+      const head = el('div', 'quiz-feedback-head');
+      const verdictText = isCorrect
+        ? '✓ Correct'
+        : '✗ Not quite — Answer: ' + sp.correct + ')';
+      head.append(el('span', 'quiz-verdict', verdictText));
+      if (sp.citation) head.append(el('span', 'quiz-citation', sp.citation));
+      const expLine = el('p', 'quiz-explanation');
+      expLine.append(el('strong', '', 'Why: '), document.createTextNode(sp.explanation));
+      fb.append(head, expLine);
+      return fb;
+    }
+
+    function applyCardAnswerState(card, sp, pickedKey) {
+      const isCorrect = pickedKey === sp.correct;
+      const buttons = card.querySelectorAll('button.quiz-choice-btn');
+      buttons.forEach(function (btn) {
+        const key = btn.dataset.key;
+        btn.disabled = true;
+        btn.classList.add('is-locked');
+        btn.setAttribute('aria-pressed', key === pickedKey ? 'true' : 'false');
+        if (key === sp.correct) {
+          btn.classList.add('is-correct-choice');
+        } else if (key === pickedKey) {
+          btn.classList.add('is-wrong-choice');
+        }
+      });
+      const statusChip = card.querySelector('.quiz-status-chip');
+      if (statusChip) {
+        statusChip.hidden = false;
+        statusChip.textContent = isCorrect ? '✓ Correct' : '✗ Incorrect';
+        statusChip.className = 'quiz-status-chip ' + (isCorrect ? 'is-correct' : 'is-incorrect');
+      }
+      const existingFb = card.querySelector('.quiz-feedback');
+      const nextFb = buildFeedbackElement(sp, pickedKey);
+      if (existingFb) {
+        existingFb.replaceWith(nextFb);
+      } else {
+        const cardBody = card.querySelector('.quiz-card-body');
+        if (cardBody) cardBody.append(nextFb);
+      }
+    }
+
+    function updateMetricsAndResults(announceComplete) {
+      const state = getActiveState();
+      const visible = getVisibleQuestions(state);
+      let done = 0;
+      let right = 0;
+      visible.forEach(function (q) {
+        const sp = q.subparts[0];
+        const ans = state.answers[q.id];
+        if (ans !== undefined) {
+          done++;
+          if (ans === sp.correct) right++;
+        }
+      });
+
+      if (activeModeStatusEl) {
+        activeModeStatusEl.textContent = state.mode.label + ' (' + state.mode.questions.length + ' Q)';
+      }
+      if (scoreCounterEl) {
+        scoreCounterEl.textContent = right + ' / ' + done;
+      }
+      if (answeredCounterEl) {
+        answeredCounterEl.textContent = done + ' / ' + visible.length;
+      }
+      if (progressEl) {
+        progressEl.max = Math.max(1, visible.length);
+        progressEl.value = done;
+      }
+      if (modeResetBtn) {
+        modeResetBtn.textContent = 'Reset ' + state.mode.label;
+      }
+
+      if (visible.length > 0 && done === visible.length) {
+        const pct = Math.round((right / visible.length) * 100);
+        resultsKicker.textContent = state.topic === 'All'
+          ? state.mode.label + ' Complete'
+          : state.mode.label + ' · ' + state.topic + ' Complete';
+        resultsHeading.textContent = right + ' / ' + visible.length + ' Correct (' + pct + '%)';
+        resultsResetBtn.textContent = 'Reset ' + state.mode.label;
+
+        const totalCard = el('div', 'quiz-score-card');
+        totalCard.append(
+          el('div', 'quiz-score-label', 'Score'),
+          el('div', 'quiz-score-value', right + ' / ' + visible.length)
+        );
+        const pctCard = el('div', 'quiz-score-card is-accent');
+        pctCard.append(
+          el('div', 'quiz-score-label', 'Accuracy'),
+          el('div', 'quiz-score-value', pct + '%')
+        );
+        scoreGrid.replaceChildren(totalCard, pctCard);
+
+        const topicOrder = [];
+        const topicStats = new Map();
+        visible.forEach(function (q) {
+          let entry = topicStats.get(q.topic);
+          if (!entry) {
+            entry = { total: 0, right: 0 };
+            topicStats.set(q.topic, entry);
+            topicOrder.push(q.topic);
+          }
+          entry.total++;
+          if (state.answers[q.id] === q.subparts[0].correct) entry.right++;
+        });
+
+        const breakdownRows = topicOrder.map(function (topicName) {
+          const stats = topicStats.get(topicName);
+          const row = el('div', 'quiz-topic-row');
+          const prog = el('progress', 'quiz-topic-progress');
+          prog.max = Math.max(1, stats.total);
+          prog.value = stats.right;
+          prog.setAttribute('aria-label', topicName + ': ' + stats.right + ' of ' + stats.total + ' correct');
+          row.append(
+            el('span', 'quiz-topic-row-name', topicName),
+            prog,
+            el('span', 'quiz-topic-row-score', stats.right + '/' + stats.total)
+          );
+          return row;
+        });
+        topicBreakdownEl.replaceChildren.apply(topicBreakdownEl, breakdownRows);
+        resultsPanel.hidden = false;
+        if (announceComplete) {
+          toast.showToast('Completed ' + visible.length + ' questions: ' + right + ' / ' + visible.length + ' (' + pct + '%).');
+        }
+      } else {
+        resultsPanel.hidden = true;
+      }
+    }
+
+    function renderActiveMode() {
+      const state = getActiveState();
+      const mode = state.mode;
+
+      modeSwitcher.querySelectorAll('.quiz-mode-tab').forEach(function (btn) {
+        btn.setAttribute('aria-pressed', btn.dataset.modeId === mode.id ? 'true' : 'false');
+      });
+
+      bannerTitle.textContent = mode.title || mode.label;
+      bannerDesc.textContent = mode.description || '';
+      modeBadgeText.textContent = mode.badge || (mode.questions.length + ' Questions');
+
+      if (mode.topicFilter === false || state.topics.length <= 2) {
+        topicFiltersEl.hidden = true;
+        topicFiltersEl.replaceChildren();
+      } else {
+        topicFiltersEl.hidden = false;
+        const filterBtns = state.topics.map(function (topicName) {
+          const btn = el('button', 'quiz-topic-btn');
+          btn.type = 'button';
+          btn.dataset.topic = topicName;
+          btn.setAttribute('aria-pressed', topicName === state.topic ? 'true' : 'false');
+          btn.append(
+            document.createTextNode(topicName + ' '),
+            el('span', 'quiz-topic-count', String(state.topicCounts.get(topicName) || 0))
+          );
+          return btn;
+        });
+        topicFiltersEl.replaceChildren.apply(topicFiltersEl, filterBtns);
+      }
+
+      const visible = getVisibleQuestions(state);
+      const list = el('div', 'quiz-questions-list');
+      visible.forEach(function (q) {
+        const sp = q.subparts[0];
+        const card = el('article', 'quiz-card');
+        card.id = 'card-' + mode.id + '-' + q.id;
+        card.dataset.qid = q.id;
+
+        const cardHeader = el('div', 'quiz-card-header');
+        const titleGroup = el('div', 'quiz-card-title-group');
+        titleGroup.append(el('span', 'quiz-qid', q.id), el('span', 'quiz-topic', q.topic));
+        if (q.source) titleGroup.append(el('span', 'quiz-source', q.source));
+
+        const statusChip = el('span', 'quiz-status-chip');
+        statusChip.hidden = true;
+        cardHeader.append(titleGroup, statusChip);
+
+        const cardBody = el('div', 'quiz-card-body');
+        cardBody.append(el('p', 'quiz-prompt', q.prompt));
+
+        const optionsList = el('div', 'quiz-options');
+        sp.options.forEach(function (opt) {
+          const btn = el('button', 'quiz-option quiz-choice-btn');
+          btn.type = 'button';
+          btn.dataset.qid = q.id;
+          btn.dataset.key = opt.key;
+          btn.setAttribute('aria-pressed', 'false');
+          const textSpan = el('span', 'quiz-option-text');
+          textSpan.append(
+            el('span', 'quiz-option-key', opt.key + ')'),
+            document.createTextNode(' ' + opt.text)
+          );
+          btn.append(textSpan);
+          optionsList.append(btn);
+        });
+        cardBody.append(optionsList);
+
+        card.append(cardHeader, cardBody);
+        const existingAnswer = state.answers[q.id];
+        if (existingAnswer !== undefined) {
+          applyCardAnswerState(card, sp, existingAnswer);
+        }
+        list.append(card);
+      });
+
+      sectionsRoot.replaceChildren(list);
+      updateMetricsAndResults(false);
+    }
+
+    function switchMode(nextModeId) {
+      if (!stateByMode.has(nextModeId) || nextModeId === activeModeId) return;
+      activeModeId = nextModeId;
+      syncUrlMode(nextModeId);
+      renderActiveMode();
+    }
+
+    function resetActiveMode() {
+      const state = getActiveState();
+      state.answers = Object.create(null);
+      state.topic = 'All';
+      renderActiveMode();
+      window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      toast.showToast(state.mode.label + ' reset.');
+    }
+
+    modeSwitcher.addEventListener('click', function (event) {
+      const btn = event.target.closest('button.quiz-mode-tab');
+      if (!btn || !btn.dataset.modeId) return;
+      switchMode(btn.dataset.modeId);
+    });
+
+    topicFiltersEl.addEventListener('click', function (event) {
+      const btn = event.target.closest('button.quiz-topic-btn');
+      if (!btn || btn.dataset.topic === undefined) return;
+      const state = getActiveState();
+      if (state.topic === btn.dataset.topic) return;
+      state.topic = btn.dataset.topic;
+      renderActiveMode();
+    });
+
+    sectionsRoot.addEventListener('click', function (event) {
+      const btn = event.target.closest('button.quiz-choice-btn');
+      if (!btn || btn.disabled) return;
+      const qid = btn.dataset.qid;
+      const key = btn.dataset.key;
+      const state = getActiveState();
+      if (!qid || !key || state.answers[qid] !== undefined) return;
+      const q = state.mode.questions.find(function (item) { return item.id === qid; });
+      if (!q) return;
+      state.answers[qid] = key;
+      const card = btn.closest('.quiz-card');
+      if (card) applyCardAnswerState(card, q.subparts[0], key);
+      updateMetricsAndResults(true);
+    });
+
+    if (modeResetBtn) modeResetBtn.addEventListener('click', resetActiveMode);
+    resultsResetBtn.addEventListener('click', resetActiveMode);
+
+    renderActiveMode();
+  }
+
   function init() {
     const dataNode = document.getElementById('quiz-data');
     const appRoot = document.getElementById('quiz-app');
@@ -96,7 +597,8 @@
     try {
       if (!dataNode || !dataNode.textContent) throw new Error('Missing quiz data.');
       data = JSON.parse(dataNode.textContent);
-      if (!data || !data.meta || !Array.isArray(data.sections) || !Array.isArray(data.questions)) {
+      const isMulti = Boolean(data && data.meta && Array.isArray(data.modes) && data.modes.length >= 2);
+      if (!isMulti && (!data || !data.meta || !Array.isArray(data.sections) || !Array.isArray(data.questions))) {
         throw new Error('Malformed quiz data.');
       }
     } catch {
@@ -107,6 +609,11 @@
         el('p', '', 'This interactive quiz payload is missing or malformed.')
       );
       appRoot.replaceChildren(notice);
+      return;
+    }
+
+    if (Array.isArray(data.modes)) {
+      initMultiMode(data, appRoot, controlBar);
       return;
     }
 

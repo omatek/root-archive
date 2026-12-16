@@ -6,7 +6,7 @@
 
 - **D1 tables (`0008_quizzes.sql`):** `quizzes`, `quiz_revisions`, and `quiz_audit`, with single-line triggers updating `catalog_state.generation` on publication metadata changes while excluding aggregate `view_count` increments.
 - **Single-source validation contract (`admin/js/quiz-contract.mjs` -> `shared/quiz.mjs`):** Validates both the thin HTML shell and the embedded declarative `#quiz-data` JSON schema without external dependencies.
-- **Private R2 artifacts:** Each revision stores one thin HTML5 document (`private/v1/quizzes/<quizId>/<revisionId>/quiz.html`) linking shared `/styles.css?v=ux-2`, `/quiz.css?v=quiz-1`, and `/quiz-engine.js?v=quiz-1`, plus a declarative JSON block `<script type="application/json" id="quiz-data">`.
+- **Private R2 artifacts:** Each revision stores one thin HTML5 document (`private/v1/quizzes/<quizId>/<revisionId>/quiz.html`) linking shared `/styles.css?v=ux-2`, `/quiz.css?v=quiz-2`, and `/quiz-engine.js?v=quiz-2`, plus a declarative JSON block `<script type="application/json" id="quiz-data">`.
 - **Non-standalone HTML notice:** Downloaded or raw R2 quiz HTML relies on `archive.rootamman.com` static assets (`/styles.css`, `/quiz.css`, `/quiz-engine.js`, `/favicon.svg`, `/assets/brand/archive.svg`, `/assets/fonts/*.woff2`) and is intentionally not standalone on `file://`.
 - **Live route (`/quizzes/:slug`):** Handled by the moderation Worker on `SITE_ORIGIN` (`https://archive.rootamman.com/quizzes/*` in production) using a Workers Zone Route ahead of Cloudflare Pages.
   - Rewrites `a[data-quiz-home]`, `a[data-quiz-course]`, and `a[data-quiz-about]` dynamically via `HTMLRewriter`.

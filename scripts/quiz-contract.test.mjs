@@ -292,3 +292,128 @@ test('quiz template and docs match site/index.html styles.css version and valida
   );
 });
 
+function makeMultiModeQuizData(patch = {}) {
+  return {
+    schemaVersion: 1,
+    meta: {
+      courseId: '0904101',
+      title: 'Physics Multi-Mode Quiz & Test Bank',
+      scope: 'Ch 1–4',
+      durationMinutes: 0,
+      defaultMode: 'quiz',
+      modeParam: 'mode',
+    },
+    modes: [
+      {
+        id: 'quiz',
+        label: 'Quiz',
+        badge: '2 Questions',
+        title: 'Quiz: 2 questions',
+        description: 'Practice quiz questions.',
+        interaction: 'instant',
+        topicFilter: true,
+        questions: [
+          {
+            id: 'Q1',
+            topic: 'Measurement',
+            marks: 1,
+            prompt: 'Which is an SI base unit?',
+            subparts: [{
+              id: 'quiz_Q1',
+              type: 'mcq',
+              marks: 1,
+              options: [{key: 'A', text: 'newton'}, {key: 'B', text: 'kilogram'}],
+              correct: 'B',
+              explanation: 'Kilogram is an SI base unit.',
+            }],
+          },
+          {
+            id: 'Q2',
+            topic: 'Vectors',
+            marks: 1,
+            prompt: 'What is î × ĵ?',
+            subparts: [{
+              id: 'quiz_Q2',
+              type: 'mcq',
+              marks: 1,
+              options: [{key: 'A', text: 'k̂'}, {key: 'B', text: '0'}],
+              correct: 'A',
+              explanation: 'Right-hand rule gives k̂.',
+            }],
+          },
+        ],
+      },
+      {
+        id: 'bank',
+        label: 'Test Bank',
+        badge: '1 Question',
+        title: 'Midterm Test Bank',
+        description: 'Topic-filterable bank.',
+        interaction: 'instant',
+        topicFilter: true,
+        questions: [
+          {
+            id: 'Q1',
+            topic: 'Circular motion',
+            source: 'Like class problem P.36',
+            marks: 1,
+            prompt: 'Centripetal acceleration formula?',
+            subparts: [{
+              id: 'bank_Q1',
+              type: 'mcq',
+              marks: 1,
+              options: [{key: 'A', text: 'v²/r'}, {key: 'B', text: 'vr'}],
+              correct: 'A',
+              explanation: 'a_c = v²/r.',
+            }],
+          },
+        ],
+      },
+    ],
+    ...patch,
+  };
+}
+
+test('multi-mode quiz payloads validate cleanly and reject malformed multi-mode schemas', async () => {
+  const data = makeMultiModeQuizData();
+  const summary = validateQuizData(data);
+  assert.deepEqual(summary, {itemCount: 3, totalMarks: 3, durationMinutes: 0});
+
+  const html = wrapQuizHtml(data, {engineSrc: '/quiz-engine.js?v=quiz-2'});
+  const validated = await validateQuizHtml(new TextEncoder().encode(html));
+  assert.equal(validated.itemCount, 3);
+  assert.equal(validated.totalMarks, 3);
+  assert.equal(validated.durationMinutes, 0);
+
+  assert.throws(() => validateQuizData(makeMultiModeQuizData({sections: [{id: 'A', kicker: 'A', title: 'A'}]})), /cannot define top-level sections/i);
+  assert.throws(() => validateQuizData(makeMultiModeQuizData({questions: []})), /cannot define top-level sections or questions/i);
+
+  const singleWithDefault = makeQuizData();
+  singleWithDefault.meta.defaultMode = 'quiz';
+  assert.throws(() => validateQuizData(singleWithDefault), /defaultMode requires modes/i);
+
+  const badDefault = makeMultiModeQuizData();
+  badDefault.meta.defaultMode = 'missing';
+  assert.throws(() => validateQuizData(badDefault), /does not match any defined mode/i);
+
+  const badParam = makeMultiModeQuizData();
+  badParam.meta.modeParam = '123bad';
+  assert.throws(() => validateQuizData(badParam), /modeParam is invalid/i);
+
+  const tooFewModes = makeMultiModeQuizData();
+  tooFewModes.modes = [tooFewModes.modes[0]];
+  assert.throws(() => validateQuizData(tooFewModes), /2–6 mode entries/i);
+
+  const dupModeId = makeMultiModeQuizData();
+  dupModeId.modes[1].id = 'quiz';
+  assert.throws(() => validateQuizData(dupModeId), /duplicate id/i);
+
+  const dupSubpartAcrossModes = makeMultiModeQuizData();
+  dupSubpartAcrossModes.modes[1].questions[0].subparts[0].id = 'quiz_Q1';
+  assert.throws(() => validateQuizData(dupSubpartAcrossModes), /duplicate id/i);
+
+  const badInteraction = makeMultiModeQuizData();
+  badInteraction.modes[0].interaction = 'exam';
+  assert.throws(() => validateQuizData(badInteraction), /unsupported interaction/i);
+});
+
